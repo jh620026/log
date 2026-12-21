@@ -44,12 +44,6 @@
       "allow": [
         { "path": "**" }
       ]
-    },
-    {
-      "identifier": "fs:allow-save",
-      "allow": [
-        { "path": "**" }
-      ]
     }
   ]
 }
