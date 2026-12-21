@@ -9,6 +9,7 @@ export const sidebarEn = {
     musicManagement: 'Music Management',
     operatingInstructions: 'Operating Instructions',
     server: 'Server',
+    dataManager: 'Data Manager',
 }
 
 export const sidebarZhCn = {
@@ -22,6 +23,7 @@ export const sidebarZhCn = {
     musicManagement: '音乐管理',
     operatingInstructions: '操作说明',
     server: '服务器',
+    dataManager: '数据管理',
 }
 
 export const sidebar = {

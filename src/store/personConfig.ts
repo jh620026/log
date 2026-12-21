@@ -181,6 +181,34 @@ export const usePersonConfig = defineStore('person', () => {
         personDb.deleteAll('allPersonList')
         personDb.deleteAll('alreadyPersonList')
     }
+
+    // 批量替换全部人员（用于数据包导入 / 批量本地化头像后整体写回）
+    async function replaceAllPersonList(allList: IPersonConfig[], alreadyList: IPersonConfig[]) {
+        personConfig.value.allPersonList = allList
+        personConfig.value.alreadyPersonList = alreadyList
+        await personDb.deleteAll('allPersonList')
+        await personDb.deleteAll('alreadyPersonList')
+        if (allList.length) {
+            await personDb.setAllData('allPersonList', toRaw(allList) as any)
+        }
+        if (alreadyList.length) {
+            await personDb.setAllData('alreadyPersonList', toRaw(alreadyList) as any)
+        }
+    }
+
+    // 更新单个人员头像（本地化后写回）
+    function updatePersonAvatar(id: any, avatar: string) {
+        const item = personConfig.value.allPersonList.find(p => p.id === id)
+        if (item) {
+            item.avatar = avatar
+            personDb.updateData('allPersonList', toRaw(item))
+        }
+        const winner = personConfig.value.alreadyPersonList.find(p => p.id === id)
+        if (winner) {
+            winner.avatar = avatar
+            personDb.updateData('alreadyPersonList', toRaw(winner))
+        }
+    }
     return {
         personConfig,
         getPersonConfig,
@@ -199,5 +227,7 @@ export const usePersonConfig = defineStore('person', () => {
         resetAlreadyPerson,
         setDefaultPersonList,
         reset,
+        replaceAllPersonList,
+        updatePersonAvatar,
     }
 })

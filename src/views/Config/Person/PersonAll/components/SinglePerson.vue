@@ -1,5 +1,8 @@
 <script setup lang='ts'>
+import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useToast } from 'vue-toast-notification'
+import { fileToAvatarDataUrl, isLocalAvatar } from '@/utils/avatar'
 
 defineProps<{
     addOnePersonDrawerRef: any
@@ -7,7 +10,38 @@ defineProps<{
 }>()
 
 const { t } = useI18n()
+const toast = useToast()
 const singlePersonData = defineModel<any>('singlePersonData', { required: true })
+const fileInputRef = ref<HTMLInputElement | null>(null)
+const compressing = ref(false)
+
+async function onAvatarFileChange(e: Event) {
+    const input = e.target as HTMLInputElement
+    const file = input.files?.[0]
+    if (!file) {
+        return
+    }
+    if (!file.type.startsWith('image/')) {
+        toast.open({ message: t('error.notImage') || '请选择图片文件', type: 'error', position: 'top-right' })
+        return
+    }
+    compressing.value = true
+    try {
+        singlePersonData.value.avatar = await fileToAvatarDataUrl(file)
+        toast.open({ message: t('error.uploadSuccess') || '头像已加载（已保存到本地）', type: 'success', position: 'top-right' })
+    }
+    catch (err: any) {
+        toast.open({ message: err?.message || '头像处理失败', type: 'error', position: 'top-right' })
+    }
+    finally {
+        compressing.value = false
+        input.value = ''
+    }
+}
+
+function clearAvatar() {
+    singlePersonData.value.avatar = ''
+}
 </script>
 
 <template>
@@ -28,8 +62,28 @@ const singlePersonData = defineModel<any>('singlePersonData', { required: true }
       <input v-model="singlePersonData.department" type="text" class="input validator" :placeholder="t('table.department')">
     </label>
     <label class="fieldset">
-      <span class="label">{{ t('table.avatar') }}</span>
-      <input v-model="singlePersonData.avatar" type="text" class="input validator" :placeholder="t('table.avatar')">
+      <span class="label">{{ t('table.avatar') }}（本地 / 链接）</span>
+      <div class="flex items-center gap-2">
+        <div class="avatar placeholder shrink-0">
+          <div class="bg-neutral text-neutral-content rounded-full w-12 h-12 overflow-hidden">
+            <img v-if="singlePersonData.avatar" :src="singlePersonData.avatar" class="w-full h-full object-cover" alt="avatar">
+            <span v-else class="text-xs">?</span>
+          </div>
+        </div>
+        <div class="flex flex-col gap-1 flex-1">
+          <button type="button" class="btn btn-xs btn-primary" :disabled="compressing" @click="fileInputRef?.click()">
+            {{ compressing ? (t('button.loading') || '处理中...') : (t('button.upload') || '上传头像') }}
+          </button>
+          <button v-if="singlePersonData.avatar" type="button" class="btn btn-xs btn-ghost" @click="clearAvatar">
+            {{ t('button.delete') || '清除' }}
+          </button>
+        </div>
+      </div>
+      <input ref="fileInputRef" type="file" accept="image/*" class="hidden" @change="onAvatarFileChange">
+      <input v-model="singlePersonData.avatar" type="text" class="input validator mt-1" :placeholder="t('table.avatar')">
+      <span v-if="isLocalAvatar(singlePersonData.avatar)" class="text-xs text-success">
+        ✓ 已本地化（随数据一起保存）
+      </span>
     </label>
     <label class="fieldset">
       <span class="label">{{ t('table.identity') }}</span>

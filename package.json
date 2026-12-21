@@ -21,6 +21,8 @@
   "dependencies": {
     "@fingerprintjs/fingerprintjs": "^5.0.1",
     "@headlessui/vue": "^1.7.23",
+    "@tauri-apps/plugin-dialog": "^2.9.0",
+    "@tauri-apps/plugin-fs": "^2.8.0",
     "@tweenjs/tween.js": "23.1.2",
     "@vueuse/core": "^14.1.0",
     "@vueuse/integrations": "^14.1.0",

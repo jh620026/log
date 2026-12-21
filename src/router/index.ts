@@ -112,6 +112,15 @@ export const configRoutes = {
             },
         },
         {
+            path: '/log-lottery/config/data-manager',
+            name: 'DataManager',
+            component: () => import('@/views/Config/DataManager/index.vue'),
+            meta: {
+                title: i18n.global.t('sidebar.dataManager'),
+                icon: 'data',
+            },
+        },
+        {
             path: '/log-lottery/config/readme',
             name: 'Readme',
             component: () => import('@/views/Config/Readme/index.vue'),
