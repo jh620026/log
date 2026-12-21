@@ -135,7 +135,8 @@ async function dumpLocalforage(storeName: string): Promise<Record<string, { data
 
 /** 收集全部数据，构建数据包对象 */
 export async function collectPackage(): Promise<LotteryPackage> {
-    const lsKeys = ['globalConfig', 'prizeConfig', 'serverConfig', 'theme']
+    // designatedWinnerConfig 为「指定中奖」的指定名单与审计日志；管理员密码哈希不随数据包导出
+    const lsKeys = ['globalConfig', 'prizeConfig', 'serverConfig', 'theme', 'designatedWinnerConfig', 'designatedServerConfig']
     const localStorageData: Record<string, string | null> = {}
     for (const key of lsKeys) {
         localStorageData[key] = localStorage.getItem(key)

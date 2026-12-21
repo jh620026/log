@@ -1,5 +1,4 @@
 import type { IPersonConfig, IPrizeConfig } from '@/types/storeType'
-import { id } from 'zod/v4/locales'
 
 const originUrl = 'https://to2026.xyz'
 type IPersonConfigWithoutUuid = Omit<IPersonConfig, 'uuid'>
@@ -230,28 +229,6 @@ export const defaultCurrentPrize = <IPrizeConfig>{
     isUsed: false,
     frequency: 1,
 }
-export const defaultTemporaryPrize = <IPrizeConfig>{
-    id: '',
-    name: '',
-    sort: 0,
-    isAll: false,
-    count: 1,
-    isUsedCount: 0,
-    picture: {
-        id: '-1',
-        name: '',
-        url: '',
-    },
-    separateCount: {
-        enable: true,
-        countList: [],
-    },
-    desc: '',
-    isShow: false,
-    isUsed: false,
-    frequency: 1,
-}
-
 export const defaultImageList = [
     {
         id: '0',

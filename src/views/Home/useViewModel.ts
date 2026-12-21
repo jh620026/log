@@ -15,8 +15,10 @@ import { CONFETTI_FIRE_MAX_COUNT, SINGLE_TIME_MAX_PERSON_COUNT } from '@/constan
 import { useElementPosition, useElementStyle } from '@/hooks/useElement'
 import i18n from '@/locales/i18n'
 import useStore from '@/store'
+import { useDesignatedWinner } from '@/store/designatedWinner'
 import { selectCard } from '@/utils'
 import { rgba } from '@/utils/color'
+import { isServerMode } from '@/utils/designatedServer'
 import { LotteryStatus } from './type'
 import { confettiFire, createSphereVertices, createTableVertices, getRandomElements, initTableData } from './utils'
 
@@ -25,6 +27,7 @@ export function useViewModel() {
     const toast = useToast()
     // store里面存储的值
     const { personConfig, globalConfig, prizeConfig } = useStore()
+    const designatedWinner = useDesignatedWinner()
     const {
         getAllPersonList: allPersonList,
         getNotPersonList: notPersonList,
@@ -479,10 +482,11 @@ export function useViewModel() {
         currentStatus.value = LotteryStatus.ready
         rollBall(0.1, 2000)
     }
+    let designatedResolving = false
     /**
      * @description 开始抽奖
      */
-    function startLottery() {
+    async function startLottery() {
         if (!canOperate.value) {
             return
         }
@@ -525,8 +529,47 @@ export function useViewModel() {
             }
         }
         luckyCount.value = leftover < luckyCount.value ? leftover : luckyCount.value
-        // 重构抽奖函数
-        luckyTargets.value = getRandomElements(personPool.value, luckyCount.value)
+
+        // 指定中奖（公开功能）：先取出当前奖项中待兑现、且仍在可抽取池里的指定名额
+        // 服务端校验模式：由服务端解析并签发抽奖凭证；服务端不可达时不再应用本地未校验的指定
+        if (designatedResolving) {
+            return
+        }
+        designatedResolving = true
+        let designated: { persons: IPersonConfig[], designationIds: string[] } = { persons: [], designationIds: [] }
+        try {
+            if (isServerMode()) {
+                try {
+                    const res = await designatedWinner.resolveForDrawServer(currentPrize.value, personPool.value, luckyCount.value)
+                    designated = { persons: res.persons, designationIds: res.designationIds }
+                }
+                catch (error: any) {
+                    toast.open({
+                        message: `${i18n.global.t('designated.drawServerUnavailable')}${error?.message ? `：${error.message}` : ''}`,
+                        type: 'warning',
+                        position: 'top-right',
+                        duration: 10000,
+                    })
+                }
+            }
+            else {
+                designated = designatedWinner.resolveForDraw(currentPrize.value, personPool.value, luckyCount.value)
+            }
+        }
+        finally {
+            designatedResolving = false
+        }
+        // 等待服务端期间用户可能已切换状态
+        if (!canOperate.value || currentStatus.value !== LotteryStatus.ready) {
+            return
+        }
+        const designatedIdSet = new Set(designated.persons.map(person => person.id))
+        const randomPool = personPool.value.filter(person => !designatedIdSet.has(person.id))
+        // 指定名额优先，其余名额仍用加密随机补齐，总中奖人数不变
+        luckyTargets.value = [
+            ...designated.persons,
+            ...getRandomElements(randomPool, Math.max(0, luckyCount.value - designated.persons.length)),
+        ]
         luckyTargets.value.forEach((item) => {
             const index = personPool.value.findIndex(person => person.id === item.id)
             if (index > -1) {
@@ -534,9 +577,12 @@ export function useViewModel() {
             }
         })
 
+        const startMessage = i18n.global.t('error.startDraw', { count: currentPrize.value.name, leftover })
         toast.open({
             // message: `现在抽取${currentPrize.value.name} ${leftover}人`,
-            message: i18n.global.t('error.startDraw', { count: currentPrize.value.name, leftover }),
+            message: designated.persons.length
+                ? `${startMessage} · ${i18n.global.t('designated.drawContains', { n: designated.persons.length })}`
+                : startMessage,
             type: 'default',
             position: 'top-right',
             duration: 8000,
@@ -695,6 +741,24 @@ export function useViewModel() {
             currentPrize.value.isUsedCount = currentPrize.value.count
         }
         personConfig.addAlreadyPersonList(luckyTargets.value, currentPrize.value)
+        // 指定中奖：本轮兑现的指定名额标记为已兑现并记入审计日志
+        // 服务端校验模式：必须携带 resolve 签发的 proof 由服务端验签兑现
+        if (isServerMode()) {
+            try {
+                await designatedWinner.fulfillForWinnersServer(currentPrize.value, luckyTargets.value)
+            }
+            catch (error: any) {
+                toast.open({
+                    message: `${i18n.global.t('designated.fulfillServerFailed')}${error?.message ? `：${error.message}` : ''}`,
+                    type: 'warning',
+                    position: 'top-right',
+                    duration: 10000,
+                })
+            }
+        }
+        else {
+            designatedWinner.fulfillForWinners(currentPrize.value, luckyTargets.value)
+        }
         prizeConfig.updatePrizeConfig(currentPrize.value)
         await enterLottery()
     }
@@ -702,6 +766,8 @@ export function useViewModel() {
      * @description: 放弃本次抽奖，回到初始状态
      */
     function quitLottery() {
+        // 放弃本次抽奖：作废本轮服务端抽奖凭证（指定名额保持待兑现）
+        designatedWinner.clearDrawProofs()
         // 停止抽奖音乐
         stopLotteryMusic()
 

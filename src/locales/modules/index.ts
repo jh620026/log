@@ -1,7 +1,9 @@
 // 导出该文件夹下的内容
+export * from './backendAuth'
 export * from './button'
 export * from './data'
 export * from './dataManager'
+export * from './designated'
 export * from './dialog'
 export * from './error'
 export * from './footer'

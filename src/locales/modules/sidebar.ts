@@ -10,6 +10,7 @@ export const sidebarEn = {
     operatingInstructions: 'Operating Instructions',
     server: 'Server',
     dataManager: 'Data Manager',
+    designatedWinners: 'Important Backend Data',
 }
 
 export const sidebarZhCn = {
@@ -24,6 +25,7 @@ export const sidebarZhCn = {
     operatingInstructions: '操作说明',
     server: '服务器',
     dataManager: '数据管理',
+    designatedWinners: '后台重要数据管理',
 }
 
 export const sidebar = {

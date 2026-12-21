@@ -1,6 +1,7 @@
 import { createRouter, createWebHashHistory, createWebHistory } from 'vue-router'
 import Layout from '@/layout/index.vue'
 import i18n from '@/locales/i18n'
+import { adminUnlocked } from '@/utils/designatedAuth'
 import Home from '@/views/Home/index.vue'
 
 export const configRoutes = {
@@ -121,6 +122,15 @@ export const configRoutes = {
             },
         },
         {
+            path: '/log-lottery/config/designated',
+            name: 'DesignatedWinners',
+            component: () => import('@/views/Config/Designated/index.vue'),
+            meta: {
+                title: i18n.global.t('sidebar.designatedWinners'),
+                icon: 'designated',
+            },
+        },
+        {
             path: '/log-lottery/config/readme',
             name: 'Readme',
             component: () => import('@/views/Config/Readme/index.vue'),
@@ -168,6 +178,15 @@ const router = createRouter({
     // 读取环境变量
     history: (envMode === 'file' || import.meta.env.TAURI_PLATFORM) ? createWebHashHistory() : createWebHistory(),
     routes,
+})
+
+// 每次从抽奖首页（或其它非后台页面）进入配置后台时，强制重新验证后台访问密码
+router.beforeEach((to, from) => {
+    const enteringBackend = to.path.startsWith('/log-lottery/config')
+    const fromBackend = from.path.startsWith('/log-lottery/config')
+    if (enteringBackend && !fromBackend) {
+        adminUnlocked.value = false
+    }
 })
 
 export default router

@@ -1,3 +1,4 @@
+import { useDesignatedWinner } from './designatedWinner'
 import { useGlobalConfig } from './globalConfig'
 import { usePersonConfig } from './personConfig'
 import { usePrizeConfig } from './prizeConfig'
@@ -11,5 +12,6 @@ export default function useStore() {
         globalConfig: useGlobalConfig(),
         system: useSystem(),
         serverConfig: useServerConfig(),
+        designatedWinner: useDesignatedWinner(),
     }
 }

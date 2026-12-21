@@ -1,18 +1,24 @@
 <script setup lang='ts'>
 import type { IPrizeConfig } from '@/types/storeType'
 import { ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import defaultPrizeImage from '@/assets/images/龙.png'
+import { useDesignatedWinner } from '@/store/designatedWinner'
 import { useGsap } from './useGsap'
 
-const props = defineProps<{
+defineProps<{
     isMobile: boolean
     localPrizeList: IPrizeConfig[]
     currentPrize: IPrizeConfig
-    temporaryPrizeShow: boolean
-    addTemporaryPrize: () => void
 }>()
 
 const prizeShow = defineModel<boolean>('prizeShow')
+const { t } = useI18n()
+const designatedStore = useDesignatedWinner()
+// 待兑现的指定名额数量（公开标注在奖品卡片上）
+function designatedCount(prizeId: string | number) {
+    return designatedStore.pendingCountForPrize(prizeId)
+}
 const scrollContainerRef = ref<any>(null)
 const ulContainerRef = ref<any>(null)
 const isScroll = ref(false)
@@ -22,7 +28,7 @@ const {
     showUpButton,
     showDownButton,
     handleScroll,
-} = useGsap(scrollContainerRef, liRefs, isScroll, prizeShow, props.temporaryPrizeShow)
+} = useGsap(scrollContainerRef, liRefs, isScroll, prizeShow)
 
 // 获取ulContainerRef的高度
 function getUlContainerHeight() {
@@ -51,7 +57,7 @@ function getIsScroll() {
     }
 }
 
-watch ([prizeShow, () => props.temporaryPrizeShow], (val) => {
+watch ([prizeShow], (val) => {
     if (!val[0]) {
         return
     }
@@ -63,7 +69,7 @@ watch ([prizeShow, () => props.temporaryPrizeShow], (val) => {
 
 <template>
   <transition name="prize-list" class="h-full" :appear="true">
-    <div v-show="prizeShow && !isMobile && !temporaryPrizeShow" class="flex items-center h-full relative ">
+    <div v-show="prizeShow && !isMobile" class="flex items-center h-full relative ">
       <div v-if="isScroll" class="w-full h-16 flex justify-center scroll-button scroll-button-up absolute top-0 z-50">
         <SvgIcon v-show="showUpButton" name="chevron-up" size="64px" class="text-gray-200/80 cursor-pointer" @click="handleScroll(-150)" />
       </div>
@@ -82,6 +88,11 @@ watch ([prizeShow, () => props.temporaryPrizeShow], (val) => {
                 v-if="item.isUsed"
                 class="absolute z-50 w-full left-0 h-full bg-gray-800/70 item-mask rounded-xl"
               />
+              <span
+                v-if="designatedCount(item.id)"
+                class="absolute top-0.5 right-1 z-[60] badge badge-warning badge-xs font-medium"
+                :title="t('designated.badgeDesignatedTip', { n: designatedCount(item.id) })"
+              >{{ t('designated.badgeDesignated', { n: designatedCount(item.id) }) }}</span>
               <figure class="w-10 h-10 rounded-xl">
                 <ImageSync v-if="item.picture.url" :img-item="item.picture" />
                 <img

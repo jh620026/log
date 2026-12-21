@@ -1,4 +1,4 @@
-import { button, data, dataManager, dialog, error, footer, placeHolder, sidebar, table, tooltip, viewTitle } from './modules'
+import { backendAuth, button, data, dataManager, designated, dialog, error, footer, placeHolder, sidebar, table, tooltip, viewTitle } from './modules'
 
 export default {
     button: button.zhCn,
@@ -12,4 +12,6 @@ export default {
     data: data.zhCn,
     footer: footer.zhCn,
     dm: dataManager.zhCn,
+    designated: designated.zhCn,
+    backendAuth: backendAuth.zhCn,
 }

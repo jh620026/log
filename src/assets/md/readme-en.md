@@ -14,12 +14,11 @@ Completing the above two steps allows normal use.
 
 ## Function Description
 
-1. Add Temporary Draw: There is a '+' button in the prize list on the draw page. Clicking it allows you to add a temporary draw. Note: Only one temporary draw can be added at a time. After adding successfully, the current prize will be set to the temporary prize, and after drawing, it will return to the normal prize list.
-2. Music and Image List: You can upload files yourself for use. After uploading images successfully, you can select them in the prize configuration for display. After uploading music successfully, it will be added to the play list.
-3. Music Playback: Left-click with the mouse to play/pause, right-click to play the next song.
-4. Interface Configuration - Pattern Settings: You can use the mouse to click and customize the highlighted patterns on the home page.
-5. If you do not want to display the prize list on the home page, uncheck 'Always Show Prize List' in the interface configuration.
-6. When clicking buttons on the home page, the button value will not update immediately but will only update after the animation ends. This is a normal phenomenon.
+1. Music and Image List: You can upload files yourself for use. After uploading images successfully, you can select them in the prize configuration for display. After uploading music successfully, it will be added to the play list.
+2. Music Playback: Left-click with the mouse to play/pause, right-click to play the next song.
+3. Interface Configuration - Pattern Settings: You can use the mouse to click and customize the highlighted patterns on the home page.
+4. If you do not want to display the prize list on the home page, uncheck 'Always Show Prize List' in the interface configuration.
+5. When clicking buttons on the home page, the button value will not update immediately but will only update after the animation ends. This is a normal phenomenon.
 
 ## Shortcuts
 
