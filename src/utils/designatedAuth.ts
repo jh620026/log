@@ -1,11 +1,9 @@
 /**
- * 后台访问密码 &「指定中奖管理」二次密码校验
+ * 「后台重要数据管理」进入密码校验
  * ------------------------------------------------------------------
- * 两份独立凭据（互不通用，均不保存明文）：
- *   - designatedAdminCredential：进入配置后台的访问密码，验证通过后本次会话
- *     内的 adminUnlocked 为 true，从抽奖页重新进入后台需再次验证；
- *   - designatedSecondCredential：指定中奖管理专用的二次密码，在后台访问密码
- *     之外再做一层验证，每次进入指定中奖管理页都需验证。
+ * 单一凭据（不保存明文）：
+ *   - designatedSecondCredential：进入「后台重要数据管理」页面的进入密码，
+ *     每次进入该页、刷新页面或锁定退出后再次进入都需要验证。
  *
  * 存储方式说明（重要）：
  *   - 密码采用「不可逆哈希」存储，不做可逆加密——能解密的存储等于把明文
@@ -13,22 +11,16 @@
  *   - 算法：PBKDF2-HMAC-SHA256，16 字节随机盐。安全上下文（Tauri 桌面端、
  *     https 站点）优先用原生 Web Crypto，迭代 210000 次；非安全上下文（如
  *     局域网 http://192.168.x.x 的 H5 版，crypto.subtle 不可用）回退到纯 JS
- *     实现的 PBKDF2-HMAC-SHA256，迭代次数降为 50000 以保证响应速度；
+ *     实现，迭代次数降为 50000 以保证响应速度；
  *   - 存储里只有 algo / salt / hash / iterations / updatedAt，没有明文；
  *   - 旧版凭据（无 algo 字段，加盐 + 2048 轮 SHA-256）仍可验证，验证通过
  *     后自动无感升级为新算法。
  *
- * 局限：这是本机操作门槛，不是强安全防线——指定名单与配置本身以明文存在
+ * 局限：这是本机操作门槛，不是强安全防线——数据本身以明文存在
  * localStorage 里，懂技术的人可以直接读取/修改。要防篡改需要服务端参与。
  */
-import { ref } from 'vue'
 
-export const DESIGNATED_CREDENTIAL_KEY = 'designatedAdminCredential'
-/** 「指定中奖管理」独立的二次密码（与后台访问密码分开存储） */
 export const DESIGNATED_SECOND_CREDENTIAL_KEY = 'designatedSecondCredential'
-
-/** 当前会话是否已通过后台访问密码验证（刷新页面后失效） */
-export const adminUnlocked = ref(false)
 
 const SALT_BYTES = 16
 const HASH_BYTES = 32
@@ -363,95 +355,19 @@ async function persistPassword(storageKey: string, password: string, updatedAt?:
     return credential
 }
 
-/** 是否已经设置过后台访问/管理员密码 */
-export function hasAdminPassword(): boolean {
-    return readCredential(DESIGNATED_CREDENTIAL_KEY) !== null
-}
+// ---------- 后台重要数据管理 · 进入密码 ----------
 
-/** 管理员密码最近一次设置/修改的时间（未设置时返回空串） */
-export function adminPasswordUpdatedAt(): string {
-    return readCredential(DESIGNATED_CREDENTIAL_KEY)?.updatedAt || ''
-}
-
-/** 当前凭据使用的派生算法描述（用于界面/诊断展示） */
-export function adminPasswordAlgorithm(): string {
-    const credential = readCredential(DESIGNATED_CREDENTIAL_KEY)
-    if (!credential) {
-        return ''
-    }
-    if (credential.algo === PBKDF2_ALGO) {
-        return `PBKDF2-HMAC-SHA256 · ${credential.iterations} iterations`
-    }
-    return `legacy SHA-256 chain · ${credential.iterations} iterations`
-}
-
-/** 设置（或覆盖）管理员密码：PBKDF2-HMAC-SHA256 加盐哈希，不保存明文 */
-export async function setAdminPassword(password: string): Promise<void> {
-    await persistPassword(DESIGNATED_CREDENTIAL_KEY, password)
-}
-
-/**
- * 校验管理员密码。
- * 旧版凭据（v1 SHA-256 链）验证通过后会自动无感升级为 PBKDF2-HMAC-SHA256。
- */
-export async function verifyAdminPassword(password: string): Promise<boolean> {
-    const credential = readCredential(DESIGNATED_CREDENTIAL_KEY)
-    if (!credential) {
-        return false
-    }
-    if (credential.algo === PBKDF2_ALGO) {
-        const expected = hexToBytes(credential.hash)
-        if (expected.length !== HASH_BYTES) {
-            return false
-        }
-        const actual = await pbkdf2Sha256(
-            new TextEncoder().encode(password),
-            hexToBytes(credential.salt),
-            credential.iterations,
-        )
-        return constantTimeEqual(actual, expected)
-    }
-
-    // 旧版 v1：加盐多次 SHA-256（十六进制串比较）
-    const expected = credential.hash.toLowerCase()
-    const actual = deriveLegacy(password, credential.salt, credential.iterations)
-    let diff = 0
-    const len = Math.max(expected.length, actual.length)
-    for (let i = 0; i < len; i++) {
-        diff |= (expected.charCodeAt(i) || 0) ^ (actual.charCodeAt(i) || 0)
-    }
-    if (diff !== 0) {
-        return false
-    }
-    // 验证成功：用新算法重写，保留原更新时间
-    try {
-        await persistPassword(DESIGNATED_CREDENTIAL_KEY, password, credential.updatedAt)
-    }
-    catch (error) {
-        console.warn('[designatedAuth] 凭据自动升级失败，下次登录将重试:', error)
-    }
-    return true
-}
-
-/** 清除管理员密码（重置流程使用） */
-export function resetAdminCredential(): void {
-    localStorage.removeItem(DESIGNATED_CREDENTIAL_KEY)
-    adminUnlocked.value = false
-}
-
-// ---------- 指定中奖管理 · 二次密码（独立凭据） ----------
-
-/** 是否已经设置过指定中奖管理的二次密码 */
+/** 是否已经设置过后台重要数据管理的进入密码 */
 export function hasSecondPassword(): boolean {
     return readCredential(DESIGNATED_SECOND_CREDENTIAL_KEY) !== null
 }
 
-/** 二次密码最近一次设置/修改的时间（未设置时返回空串） */
+/** 进入密码最近一次设置/修改的时间（未设置时返回空串） */
 export function secondPasswordUpdatedAt(): string {
     return readCredential(DESIGNATED_SECOND_CREDENTIAL_KEY)?.updatedAt || ''
 }
 
-/** 二次密码凭据使用的派生算法描述（用于界面/诊断展示） */
+/** 进入密码凭据使用的派生算法描述（用于界面/诊断展示） */
 export function secondPasswordAlgorithm(): string {
     const credential = readCredential(DESIGNATED_SECOND_CREDENTIAL_KEY)
     if (!credential) {
@@ -463,12 +379,12 @@ export function secondPasswordAlgorithm(): string {
     return `legacy SHA-256 chain · ${credential.iterations} iterations`
 }
 
-/** 设置（或覆盖）指定中奖管理二次密码：盐哈希存储，不保存明文 */
+/** 设置（或覆盖）后台重要数据管理进入密码：盐哈希存储，不保存明文 */
 export async function setSecondPassword(password: string): Promise<void> {
     await persistPassword(DESIGNATED_SECOND_CREDENTIAL_KEY, password)
 }
 
-/** 校验指定中奖管理二次密码（旧版凭据验证通过后自动升级） */
+/** 校验后台重要数据管理进入密码（旧版凭据验证通过后自动升级） */
 export async function verifySecondPassword(password: string): Promise<boolean> {
     const credential = readCredential(DESIGNATED_SECOND_CREDENTIAL_KEY)
     if (!credential) {
@@ -500,12 +416,12 @@ export async function verifySecondPassword(password: string): Promise<boolean> {
         await persistPassword(DESIGNATED_SECOND_CREDENTIAL_KEY, password, credential.updatedAt)
     }
     catch (error) {
-        console.warn('[designatedAuth] 二次密码凭据自动升级失败，下次登录将重试:', error)
+        console.warn('[designatedAuth] 进入密码凭据自动升级失败，下次登录将重试:', error)
     }
     return true
 }
 
-/** 清除指定中奖管理二次密码（重置流程使用） */
+/** 清除后台重要数据管理进入密码（重置流程使用） */
 export function resetSecondCredential(): void {
     localStorage.removeItem(DESIGNATED_SECOND_CREDENTIAL_KEY)
 }

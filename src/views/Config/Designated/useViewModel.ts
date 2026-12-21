@@ -63,8 +63,8 @@ export function useViewModel() {
     const serverPasswordAlgo = ref('')
     const serverCounts = ref({ designations: 0, audit: 0 })
 
-    // ---------- 二次密码验证 ----------
-    // 本地模式：在后台访问密码之外，指定中奖管理再要求一个独立的二次密码（每次进入本页都需验证）；
+    // ---------- 进入密码验证 ----------
+    // 本地模式：后台重要数据管理使用进入密码（每次进入本页都需验证）；
     // 服务端模式：指定名单以服务端会话为准，仍需在服务端登录验证。
     const hasPassword = ref(usingServer.value ? false : hasSecondPassword())
     const localSecondUnlocked = ref(false)
@@ -87,7 +87,7 @@ export function useViewModel() {
     const passwordConfirm = ref('')
     const resetMode = ref(false)
 
-    // 验证区标题/提示：本地模式=二次密码，服务端模式=服务端登录
+    // 验证区标题/提示：本地模式=进入密码，服务端模式=服务端登录
     const gateTitle = computed(() => (usingServer.value ? t('designated.serverGateTitle') : t('designated.adminTitle')))
     const gateHint = computed(() => {
         if (usingServer.value) {
@@ -644,7 +644,7 @@ export function useViewModel() {
             return parts.join(' | ')
         })
         const header = [
-            `log-lottery 指定中奖审计日志`,
+            `log-lottery 官方需求审计日志`,
             `导出时间：${dayjs().format('YYYY-MM-DD HH:mm:ss')}`,
             `记录数：${auditDesc.value.length}`,
             '',

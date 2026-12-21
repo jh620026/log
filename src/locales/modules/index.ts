@@ -1,5 +1,4 @@
 // 导出该文件夹下的内容
-export * from './backendAuth'
 export * from './button'
 export * from './data'
 export * from './dataManager'

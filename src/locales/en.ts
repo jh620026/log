@@ -1,4 +1,4 @@
-import { backendAuth, button, data, dataManager, designated, dialog, error, footer, placeHolder, sidebar, table, tooltip, viewTitle } from './modules'
+import { button, data, dataManager, designated, dialog, error, footer, placeHolder, sidebar, table, tooltip, viewTitle } from './modules'
 
 export default {
     button: button.en,
@@ -13,5 +13,4 @@ export default {
     footer: footer.en,
     dm: dataManager.en,
     designated: designated.en,
-    backendAuth: backendAuth.en,
 }

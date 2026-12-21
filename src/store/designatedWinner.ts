@@ -180,7 +180,7 @@ export const useDesignatedWinner = defineStore('designatedWinner', () => {
         designations.value = []
         appendAudit({
             action: 'clear',
-            detail: `清空全部指定记录：共 ${count} 条（其中待兑现 ${pendingCount} 条）`,
+            detail: `清空全部官方需求记录：共 ${count} 条（其中待兑现 ${pendingCount} 条）`,
         })
         persist()
     }
@@ -191,14 +191,14 @@ export const useDesignatedWinner = defineStore('designatedWinner', () => {
         designations.value = []
         appendAudit({
             action: 'resetAdmin',
-            detail: `重置管理员密码，同时清空 ${count} 条指定记录（审计日志保留）`,
+            detail: `重置进入密码，同时清空 ${count} 条官方需求记录（审计日志保留）`,
         })
         persist()
     }
 
     /** 记录一次密码修改 */
     function recordPasswordChanged(): void {
-        appendAudit({ action: 'changePassword', detail: '管理员修改了管理密码' })
+        appendAudit({ action: 'changePassword', detail: '修改了进入密码' })
         persist()
     }
 
@@ -338,7 +338,7 @@ export const useDesignatedWinner = defineStore('designatedWinner', () => {
                     prizeName: item.prizeName,
                     personId: item.personId,
                     personName: item.personName,
-                    detail: '抽奖结果已确认，指定名额兑现',
+                    detail: '抽奖结果已确认，官方需求名额兑现',
                 })
                 changed = true
             }

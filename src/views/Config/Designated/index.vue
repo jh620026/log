@@ -77,7 +77,7 @@ const {
       </template>
     </PageHeader>
 
-    <!-- 未解锁：二次密码验证 -->
+    <!-- 未解锁：进入密码验证 -->
     <div v-if="!unlocked" class="max-w-md">
       <div class="alert alert-warning text-sm mb-5">
         <ShieldAlert class="w-5 h-5 shrink-0" />
@@ -144,7 +144,7 @@ const {
         <span>{{ t('designated.notice') }}</span>
       </div>
 
-      <!-- 添加指定 -->
+      <!-- 添加官方需求 -->
       <fieldset class="p-5 border border-base-300 rounded-box mb-5">
         <legend class="fieldset-legend flex items-center gap-2">
           <UserRound class="w-4 h-4" />
@@ -222,7 +222,7 @@ const {
         </button>
       </fieldset>
 
-      <!-- 指定名单 -->
+      <!-- 官方需求名单 -->
       <fieldset class="p-5 border border-base-300 rounded-box mb-5">
         <legend class="fieldset-legend flex items-center gap-2">
           <ListChecks class="w-4 h-4" />
