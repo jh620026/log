@@ -580,9 +580,7 @@ export function useViewModel() {
         const startMessage = i18n.global.t('error.startDraw', { count: currentPrize.value.name, leftover })
         toast.open({
             // message: `现在抽取${currentPrize.value.name} ${leftover}人`,
-            message: designated.persons.length
-                ? `${startMessage} · ${i18n.global.t('designated.drawContains', { n: designated.persons.length })}`
-                : startMessage,
+            message: startMessage,
             type: 'default',
             position: 'top-right',
             duration: 8000,

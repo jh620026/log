@@ -1,7 +1,7 @@
 export const designatedEn = {
     pageTitle: 'Important Backend Data',
-    intro: 'Official requests (public feature): organizers register a person for a specific prize. Every official request is marked as "Official Request" on the lottery screen and written to the audit log below, which can be exported for review at any time.',
-    notice: 'This is not a hidden backdoor: official requests are visible to operators and audience, and cannot be silently removed — add / revoke / void / fulfill are all logged.',
+    intro: 'Official requests (public feature): every official request is written to the audit log below, which can be exported for review at any time.',
+    notice: 'Official requests cannot be silently removed — add / revoke / void / fulfill are all logged and can be reviewed in the audit log below.',
     localNote: 'Important Backend Data uses an entry password. It is stored as a salted PBKDF2-HMAC-SHA256 hash (no plaintext). Note that the prize/config data itself is still stored locally, so this is an on-device gate, not a strong security boundary.',
     adminTitle: 'Entry password verification',
     serverGateTitle: 'Server verification',
@@ -114,8 +114,8 @@ export const designatedEn = {
 
 export const designatedZhCn = {
     pageTitle: '后台重要数据管理',
-    intro: '官方需求（公开功能）：主办方按规则为某个奖品登记需求人员。所有官方需求都会在抽奖界面以「官方需求」标注显示，并写入下方审计日志，可随时导出复核。',
-    notice: '这是公开功能：官方需求记录对操作者与观众可见，且不会被静默删除——新增、撤销、失效、兑现均留痕。',
+    intro: '官方需求（公开功能）：所有官方需求都会写入下方审计日志，可随时导出复核。',
+    notice: '官方需求记录不会被静默删除——新增、撤销、失效、兑现均留痕，可在下方审计日志中复核。',
     localNote: '后台重要数据管理使用进入密码，以加盐 PBKDF2-HMAC-SHA256 哈希存储，不保存明文；每次进入本页都需验证。但数据本身仍保存在本机，因此它只是本机操作门槛，不是强安全防线。',
     adminTitle: '进入密码验证',
     serverGateTitle: '服务端验证登录',
