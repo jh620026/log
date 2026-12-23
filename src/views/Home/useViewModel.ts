@@ -124,8 +124,10 @@ export function useViewModel() {
             const symbol = document.createElement('div')
             symbol.className = 'card-name'
             symbol.textContent = tableData.value[i].name
-            if (isShowAvatar.value)
+            if (isShowAvatar.value) {
                 symbol.className = 'card-name card-avatar-name'
+                symbol.style.display = 'none'
+            }
             element.appendChild(symbol)
 
             const detail = document.createElement('div')
@@ -161,6 +163,7 @@ export function useViewModel() {
                 scale: 1,
                 textSize: textSize.value,
                 mod: 'default',
+                photoWall: isShowAvatar.value,
             },
             )
             const object = new CSS3DObject(element)
@@ -228,6 +231,7 @@ export function useViewModel() {
                                     scale: 1,
                                     textSize: textSize.value,
                                     mod: 'sphere',
+                                    photoWall: isShowAvatar.value,
                                 })
                             })
                         }
@@ -650,6 +654,7 @@ export function useViewModel() {
                         scale,
                         textSize: textSize.value,
                         mod: 'lucky',
+                        photoWall: isShowAvatar.value,
                     })
                 })
                 .start()
@@ -810,6 +815,7 @@ export function useViewModel() {
                     scale: 1,
                     mod,
                     type: 'change',
+                    photoWall: isShowAvatar.value,
                 })
             }
         }, 200)

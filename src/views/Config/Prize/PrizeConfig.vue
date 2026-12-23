@@ -5,15 +5,10 @@ import { useI18n } from 'vue-i18n'
 import { HoverTip } from '@/components/index'
 import EditSeparateDialog from '@/components/NumberSeparate/EditSeparateDialog.vue'
 import PageHeader from '@/components/PageHeader/index.vue'
-import { useDesignatedWinner } from '@/store/designatedWinner'
 import { usePrizeConfig } from './usePrizeConfig'
 
 const { addPrize, resetDefault, delAll, delItem, prizeList, currentPrize, selectedPrize, submitData, changePrizePerson, changePrizeStatus, selectPrize, localImageList } = usePrizeConfig()
 const { t } = useI18n()
-const designatedStore = useDesignatedWinner()
-function pendingDesignated(prizeId: string | number) {
-    return designatedStore.pendingCountForPrize(prizeId)
-}
 </script>
 
 <template>
@@ -65,12 +60,6 @@ function pendingDesignated(prizeId: string | number) {
             v-model="item.name" type="text" :placeholder="t('placeHolder.name')"
             class="w-full max-w-xs input-sm input input-bordered"
           >
-          <RouterLink
-            v-if="pendingDesignated(item.id)" :to="{ name: 'DesignatedWinners' }"
-            class="mt-1 text-xs link link-warning"
-          >
-            {{ t('designated.prizeConfigLink', { n: pendingDesignated(item.id) }) }}
-          </RouterLink>
         </label>
         <label class="flex items-center w-1/2 max-w-xs gap-2 form-control">
           <div class="label">

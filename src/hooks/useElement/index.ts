@@ -13,10 +13,28 @@ interface IUseElementStyle {
     textSize: number
     mod: 'default' | 'lucky' | 'sphere'
     type?: 'add' | 'change'
+    /** 照片墙模式：仅显示照片 + 光圈，隐藏编号/姓名/部门等信息 */
+    photoWall?: boolean
 
 }
 export function useElementStyle(props: IUseElementStyle) {
-    const { element, person, index, patternList, patternColor, cardColor, cardSize, scale, textSize, mod, type } = props
+    const { element, person, index, patternList, patternColor, cardColor, cardSize, scale, textSize, mod, type, photoWall } = props
+    if (photoWall) {
+        element.dataset.photoWall = '1'
+        element.className = mod === 'lucky' ? 'lucky-element-card photo-wall-card' : 'element-card photo-wall-card'
+        const photoSize = Math.round(Math.min(cardSize.width, cardSize.height) * scale * 0.9)
+        element.style.setProperty('--photo-size', `${photoSize}px`)
+        element.style.setProperty('--halo-core', rgba(cardColor, 0.95))
+        element.style.setProperty('--halo-mid', rgba(cardColor, 0.6))
+        element.style.setProperty('--halo-soft', rgba(cardColor, 0.28))
+        element.style.backgroundColor = 'transparent'
+        element.style.border = 'none'
+        element.style.boxShadow = 'none'
+        element.style.width = `${cardSize.width * scale}px`
+        element.style.height = `${cardSize.height * scale}px`
+        return element
+    }
+    delete element.dataset.photoWall
     if (patternList.includes(index + 1) && mod === 'default') {
         element.style.backgroundColor = rgba(patternColor, Math.random() * 0.2 + 0.8)
     }

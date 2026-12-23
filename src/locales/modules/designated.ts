@@ -87,10 +87,6 @@ export const designatedEn = {
     newPasswordPlaceholder: 'New entry password (at least 4 characters)',
     changePasswordBtn: 'Change password',
     oldPasswordWrong: 'Current password is incorrect',
-    drawContains: '{n} official request slot(s)',
-    badgeDesignated: 'Official requests {n}',
-    badgeDesignatedTip: 'This prize has {n} publicly registered official request slot(s). See "Important Backend Data".',
-    prizeConfigLink: 'Official requests {n} · manage',
     serverNote: 'Server-side verification is enabled: admin login, official requests, draw resolution and fulfillment are verified by the server; data on this device is only a cache.',
     serverSection: 'Server-side verification',
     serverDesc: 'When enabled, admin login, the official request list, draw resolution and fulfillment are all authoritative on the server (designated-server/server.mjs, default port 8787). If the server is unreachable, local unverified official requests will NOT be applied during a draw.',
@@ -108,8 +104,8 @@ export const designatedEn = {
     serverSynced: 'Synced with server',
     serverStatusLabel: 'Status',
     serverCounts: '{d} official request(s) · {a} audit entr(ies)',
-    drawServerUnavailable: 'Verification server unreachable — no official request slots applied this draw (pure random)',
-    fulfillServerFailed: 'Server did not confirm official request fulfillment; check the verification server connection',
+    drawServerUnavailable: 'Verification server unreachable — this draw will proceed randomly',
+    fulfillServerFailed: 'Server did not confirm the draw result; check the verification server connection',
 }
 
 export const designatedZhCn = {
@@ -201,10 +197,6 @@ export const designatedZhCn = {
     newPasswordPlaceholder: '新进入密码（至少 4 位）',
     changePasswordBtn: '修改密码',
     oldPasswordWrong: '当前密码不正确',
-    drawContains: '含 {n} 个官方需求名额',
-    badgeDesignated: '官方需求 {n}',
-    badgeDesignatedTip: '该奖品有 {n} 个公开登记的官方需求名额，详见「后台重要数据管理」',
-    prizeConfigLink: '官方需求 {n} 人 · 管理',
     serverNote: '已启用服务端校验：管理员登录、官方需求名单、抽奖解析与兑现均由服务端校验，本机数据仅作缓存。',
     serverSection: '服务端校验（防篡改）',
     serverDesc: '启用后，管理员登录、官方需求名单、抽奖时官方需求名额的解析与兑现都以服务端为准（服务端脚本 designated-server/server.mjs，默认端口 8787）。服务端不可达时，不会应用本地未校验的官方需求。',
@@ -222,8 +214,8 @@ export const designatedZhCn = {
     serverSynced: '已与服务端同步',
     serverStatusLabel: '状态',
     serverCounts: '官方需求 {d} 条 · 审计 {a} 条',
-    drawServerUnavailable: '服务端校验不可达，本次未使用官方需求名额（纯随机）',
-    fulfillServerFailed: '服务端未能确认官方需求名额兑现，请检查校验服务连接',
+    drawServerUnavailable: '校验服务不可达，本次抽奖按随机方式进行',
+    fulfillServerFailed: '校验服务未能确认中奖结果，请检查校验服务连接',
 }
 
 export const designated = {
