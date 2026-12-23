@@ -72,6 +72,8 @@ export function useViewModel() {
     const luckyCount = ref(10)
     const personPool = ref<IPersonConfig[]>([])
     const intervalTimer = ref<any>(null)
+    const definiteTimeTimer = ref<any>(null)
+    const isReturningToPhotoWall = ref(false)
     const isInitialDone = ref<boolean>(false)
     const animationFrameId = ref<any>(null)
     const playingAudios = ref<HTMLAudioElement[]>([])
@@ -160,6 +162,7 @@ export function useViewModel() {
                 scale: 1,
                 textSize: textSize.value,
                 mod: 'default',
+                photoWall: isShowAvatar.value,
             },
             )
             const object = new CSS3DObject(element)
@@ -227,6 +230,7 @@ export function useViewModel() {
                                     scale: 1,
                                     textSize: textSize.value,
                                     mod: 'sphere',
+                                    photoWall: isShowAvatar.value,
                                 })
                             })
                         }
@@ -608,7 +612,11 @@ export function useViewModel() {
         currentStatus.value = LotteryStatus.running
         rollBall(10, 3000)
         if (definiteTime.value) {
-            setTimeout(() => {
+            if (definiteTimeTimer.value) {
+                clearTimeout(definiteTimeTimer.value)
+            }
+            definiteTimeTimer.value = setTimeout(() => {
+                definiteTimeTimer.value = null
                 if (currentStatus.value === LotteryStatus.running) {
                     stopLottery()
                 }
@@ -621,6 +629,10 @@ export function useViewModel() {
     async function stopLottery() {
         if (!canOperate.value) {
             return
+        }
+        if (definiteTimeTimer.value) {
+            clearTimeout(definiteTimeTimer.value)
+            definiteTimeTimer.value = null
         }
         // 停止抽奖音乐
         stopLotteryMusic()
@@ -666,6 +678,7 @@ export function useViewModel() {
                         scale,
                         textSize: textSize.value,
                         mod: 'lucky',
+                        photoWall: isShowAvatar.value,
                     })
                 })
                 .start()
@@ -773,6 +786,50 @@ export function useViewModel() {
     }
 
     /**
+     * @description: 按 ESC 从 3D 球变回横铺照片墙，保留随机效果
+     */
+    async function returnToPhotoWall() {
+        if (isReturningToPhotoWall.value || currentStatus.value === LotteryStatus.init || !isInitialDone.value) {
+            return
+        }
+        isReturningToPhotoWall.value = true
+        canOperate.value = false
+        stopLotteryMusic()
+        if (definiteTimeTimer.value) {
+            clearTimeout(definiteTimeTimer.value)
+            definiteTimeTimer.value = null
+        }
+        luckyTargets.value = []
+        luckyCardList.value = []
+        if (scene.value) {
+            scene.value.rotation.set(0, 0, 0)
+        }
+        // 恢复所有卡片为照片墙样式（清除中奖高亮与名字）
+        objects.value.forEach((object, index) => {
+            object.element = useElementStyle({
+                element: object.element,
+                person: {} as any,
+                index,
+                patternList: patternList.value,
+                patternColor: patternColor.value,
+                cardColor: cardColor.value,
+                cardSize: { width: cardSize.value.width, height: cardSize.value.height },
+                scale: 1,
+                textSize: textSize.value,
+                mod: 'default',
+                photoWall: isShowAvatar.value,
+            })
+        })
+        if (controls.value) {
+            controls.value.reset()
+        }
+        // transform 会重启随机滚动（照片墙随机效果）
+        await transform(targets.table, 1000)
+        currentStatus.value = LotteryStatus.init
+        isReturningToPhotoWall.value = false
+    }
+
+    /**
      * @description: 随机替换卡片中的数据（不改变原有的值，只是显示）
      * @param {string} mod 模式
      */
@@ -809,6 +866,7 @@ export function useViewModel() {
                     scale: 1,
                     mod,
                     type: 'change',
+                    photoWall: isShowAvatar.value,
                 })
             }
         }, 200)
@@ -817,13 +875,14 @@ export function useViewModel() {
      * @description: 键盘监听，快捷键操作
      */
     function listenKeyboard(e: any) {
-        if ((e.keyCode !== 32 || e.keyCode !== 27) && !canOperate.value) {
+        const isEscape = e.key === 'Escape' || e.keyCode === 27
+        const isSpace = e.key === ' ' || e.code === 'Space' || e.keyCode === 32
+        if (isEscape) {
+            // 开始抽奖后按 ESC，从 3D 球变回横铺照片墙
+            returnToPhotoWall()
             return
         }
-        if (e.keyCode === 27 && currentStatus.value === LotteryStatus.running) {
-            quitLottery()
-        }
-        if (e.keyCode !== 32) {
+        if (!canOperate.value || !isSpace) {
             return
         }
         switch (currentStatus.value) {
@@ -856,6 +915,10 @@ export function useViewModel() {
         }
         clearInterval(intervalTimer.value)
         intervalTimer.value = null
+        if (definiteTimeTimer.value) {
+            clearTimeout(definiteTimeTimer.value)
+            definiteTimeTimer.value = null
+        }
 
         // 停止抽奖音乐
         stopLotteryMusic()

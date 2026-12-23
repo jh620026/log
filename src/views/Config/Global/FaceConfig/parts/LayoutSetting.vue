@@ -1,5 +1,9 @@
 <script setup lang='ts'>
+import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useToast } from 'vue-toast-notification'
+import CustomDialog from '@/components/Dialog/index.vue'
+import useStore from '@/store'
 
 interface Props {
     resetPersonLayout: () => void
@@ -8,6 +12,19 @@ interface Props {
 defineProps<Props>()
 
 const { t } = useI18n()
+const toast = useToast()
+const store = useStore()
+const clearWinnersDialogRef = ref()
+
+async function clearAllWinners() {
+    await store.personConfig.resetAlreadyPerson()
+    store.prizeConfig.resetAllProgress()
+    toast.open({
+        message: t('dialog.clearWinnersDone'),
+        type: 'success',
+        position: 'top-right',
+    })
+}
 const formErr = defineModel<{ rowCount: string }>('formErr', { required: true })
 const formData = defineModel<{ rowCount: number }>('formData', { required: true })
 const cardSizeValue = defineModel<{ width: number, height: number }>('cardSizeValue', { required: true })
@@ -83,6 +100,20 @@ const isShowAvatarValue = defineModel<boolean>('isShowAvatarValue', { required: 
         @change="isShowAvatarValue = !isShowAvatarValue"
       >
     </div>
+
+    <div class="divider my-3" />
+    <div class="text-xs opacity-70 mb-2">
+      {{ t('dialog.dialogClearWinners') }}
+    </div>
+    <button class="btn btn-error btn-sm" @click="clearWinnersDialogRef.showDialog()">
+      {{ t('button.clearAllWinners') }}
+    </button>
+    <CustomDialog
+      ref="clearWinnersDialogRef"
+      :title="t('dialog.titleTip')"
+      :desc="t('dialog.dialogClearWinners')"
+      :submit-func="clearAllWinners"
+    />
   </fieldset>
 </template>
 

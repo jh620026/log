@@ -112,3 +112,192 @@
         object-fit: cover;
     }
 }
+
+/* 照片墙：矩形照片 + 绑定设置颜色的呼吸光环，不显示姓名 */
+.photo-wall-card {
+    overflow: visible !important;
+
+    .card-id,
+    .card-name,
+    .card-detail {
+        display: none !important;
+    }
+
+    .card-avatar {
+        position: absolute !important;
+        top: 50% !important;
+        left: 50% !important;
+        right: auto !important;
+        bottom: auto !important;
+        transform: translate(-50%, -50%);
+        width: 100% !important;
+        height: 100% !important;
+        border-radius: 0;
+        border: 2px solid rgba(255, 255, 255, 0.92);
+        object-fit: cover;
+        z-index: 2;
+        box-shadow:
+            0 0 0 2px var(--halo-core),
+            0 0 18px 4px var(--halo-mid),
+            0 0 40px 12px var(--halo-soft);
+        animation: photo-wall-glow 3s ease-in-out infinite;
+    }
+
+    &::before {
+        content: '';
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: calc(100% + 14px);
+        height: calc(100% + 14px);
+        transform: translate(-50%, -50%);
+        border: 2px solid var(--halo-core);
+        border-radius: 4px;
+        background-color: transparent !important;
+        box-shadow:
+            0 0 16px 4px var(--halo-mid),
+            inset 0 0 14px var(--halo-soft);
+        animation: photo-wall-ring 3s ease-in-out infinite;
+        pointer-events: none;
+        z-index: 1;
+    }
+
+    &::after {
+        content: '';
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: calc(100% + 44px);
+        height: calc(100% + 44px);
+        transform: translate(-50%, -50%);
+        background: radial-gradient(ellipse at center, var(--halo-mid) 0%, var(--halo-soft) 48%, transparent 74%);
+        filter: blur(8px);
+        animation: photo-wall-aura 3s ease-in-out infinite;
+        pointer-events: none;
+        z-index: 0;
+    }
+}
+
+/* 中奖公布：矩形照片 + 光环，照片下方显示中奖者名字 */
+.lucky-element-card.lucky-photo-card {
+    overflow: visible !important;
+
+    .card-id,
+    .card-detail {
+        display: none !important;
+    }
+
+    .card-avatar {
+        position: absolute !important;
+        top: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        bottom: auto !important;
+        transform: none !important;
+        width: 100% !important;
+        height: calc(100% - 46px) !important;
+        border-radius: 0;
+        border: 2px solid rgba(255, 255, 255, 0.92);
+        object-fit: cover;
+        z-index: 2;
+        box-shadow:
+            0 0 0 2px var(--halo-core),
+            0 0 18px 4px var(--halo-mid),
+            0 0 40px 12px var(--halo-soft);
+        animation: photo-wall-glow 3s ease-in-out infinite;
+    }
+
+    .card-avatar-name {
+        display: block !important;
+        position: absolute !important;
+        top: auto !important;
+        bottom: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        height: 46px;
+        line-height: 46px !important;
+        text-align: center;
+        font-weight: bold;
+        color: var(--halo-core);
+        z-index: 3;
+    }
+
+    &::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: calc(100% - 46px);
+        border: 2px solid var(--halo-core);
+        border-radius: 4px;
+        box-shadow:
+            0 0 16px 4px var(--halo-mid),
+            inset 0 0 14px var(--halo-soft);
+        animation: photo-wall-ring 3s ease-in-out infinite;
+        pointer-events: none;
+        z-index: 1;
+    }
+
+    &::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: calc(100% - 46px);
+        background: radial-gradient(ellipse at center, var(--halo-mid) 0%, var(--halo-soft) 48%, transparent 74%);
+        filter: blur(8px);
+        animation: photo-wall-aura 3s ease-in-out infinite;
+        pointer-events: none;
+        z-index: 0;
+    }
+}
+
+@keyframes photo-wall-glow {
+
+    0%,
+    100% {
+        box-shadow:
+            0 0 0 2px var(--halo-core),
+            0 0 16px 4px var(--halo-mid),
+            0 0 34px 10px var(--halo-soft);
+    }
+
+    50% {
+        box-shadow:
+            0 0 0 3px var(--halo-core),
+            0 0 26px 8px var(--halo-mid),
+            0 0 56px 18px var(--halo-soft);
+    }
+}
+
+@keyframes photo-wall-ring {
+
+    0%,
+    100% {
+        opacity: 0.75;
+        box-shadow:
+            0 0 14px 3px var(--halo-mid),
+            inset 0 0 10px var(--halo-soft);
+    }
+
+    50% {
+        opacity: 1;
+        box-shadow:
+            0 0 26px 8px var(--halo-core),
+            inset 0 0 18px var(--halo-mid);
+    }
+}
+
+@keyframes photo-wall-aura {
+
+    0%,
+    100% {
+        opacity: 0.55;
+    }
+
+    50% {
+        opacity: 0.95;
+    }
+}

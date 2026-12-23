@@ -13,10 +13,52 @@ interface IUseElementStyle {
     textSize: number
     mod: 'default' | 'lucky' | 'sphere'
     type?: 'add' | 'change'
+    /** 照片墙模式：矩形照片 + 绑定设置颜色的光环 */
+    photoWall?: boolean
 
 }
 export function useElementStyle(props: IUseElementStyle) {
-    const { element, person, index, patternList, patternColor, cardColor, cardSize, scale, textSize, mod, type } = props
+    const { element, person, index, patternList, patternColor, cardColor, cardSize, scale, textSize, mod, type, photoWall } = props
+    if (photoWall) {
+        const isWinner = mod === 'lucky'
+        element.dataset.photoWall = isWinner ? 'winner' : '1'
+        element.className = isWinner ? 'lucky-element-card lucky-photo-card' : 'element-card photo-wall-card'
+        element.style.setProperty('--halo-core', rgba(cardColor, 0.95))
+        element.style.setProperty('--halo-mid', rgba(cardColor, 0.55))
+        element.style.setProperty('--halo-soft', rgba(cardColor, 0.25))
+        element.style.width = `${cardSize.width * scale}px`
+        element.style.height = `${cardSize.height * scale}px`
+        // 保持矩形卡片与随机明暗/图案效果
+        if (patternList.includes(index + 1) && mod === 'default') {
+            element.style.backgroundColor = rgba(patternColor, Math.random() * 0.2 + 0.8)
+        }
+        else if (isWinner) {
+            element.style.backgroundColor = rgba(cardColor, 0.8)
+        }
+        else {
+            element.style.backgroundColor = rgba(cardColor, Math.random() * 0.5 + 0.25)
+        }
+        element.style.border = `1px solid ${rgba(cardColor, 0.25)}`
+        element.style.boxShadow = `0 0 12px ${rgba(cardColor, 0.5)}`
+        // 照片墙隐藏姓名/编号/部门；中奖公布在照片下方显示中奖者名字
+        element.children[0].style.display = 'none'
+        element.children[2].style.display = 'none'
+        if (isWinner) {
+            element.children[1].className = 'card-name card-avatar-name'
+            element.children[1].style.display = 'block'
+            element.children[1].style.fontSize = `${textSize * scale}px`
+            element.children[1].style.lineHeight = `${textSize * scale * 1.4}px`
+            element.children[1].style.textShadow = `0 0 12px ${rgba(cardColor, 0.95)}`
+            if (person?.name) {
+                element.children[1].textContent = person.name
+            }
+        }
+        else {
+            element.children[1].style.display = 'none'
+        }
+        return element
+    }
+    delete element.dataset.photoWall
     if (patternList.includes(index + 1) && mod === 'default') {
         element.style.backgroundColor = rgba(patternColor, Math.random() * 0.2 + 0.8)
     }
