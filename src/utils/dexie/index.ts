@@ -25,7 +25,7 @@ class IndexDb {
     }
 
     setAllData(tableName: string, data: DbData[]) {
-        this.dbStore[tableName].bulkAdd(data)
+        return this.dbStore[tableName].bulkAdd(data)
     }
 
     /**

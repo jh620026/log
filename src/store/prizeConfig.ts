@@ -64,6 +64,22 @@ export const usePrizeConfig = defineStore('prize', {
         setCurrentPrize(prizeConfigItem: IPrizeConfig) {
             this.prizeConfig.currentPrize = prizeConfigItem
         },
+        // 重置所有奖项抽取进度（用于一键清除中奖人员）
+        resetAllProgress() {
+            this.prizeConfig.prizeList.forEach((item) => {
+                item.isUsed = false
+                item.isUsedCount = 0
+                if (item.separateCount && Array.isArray(item.separateCount.countList)) {
+                    item.separateCount.countList.forEach((sub) => {
+                        sub.isUsedCount = 0
+                    })
+                }
+            })
+            const first = this.prizeConfig.prizeList.find(item => item.isShow) || this.prizeConfig.prizeList[0]
+            if (first) {
+                this.prizeConfig.currentPrize = first
+            }
+        },
         // 重置所有配置
         resetDefault() {
             this.prizeConfig = {

@@ -1,20 +1,10 @@
 <script setup lang='ts'>
-import { Download, KeyRound, ListChecks, Lock, ScrollText, Server, ShieldAlert, UserRound } from 'lucide-vue-next'
+import { Download, KeyRound, ListChecks, Lock, ScrollText, ShieldAlert, UserRound } from 'lucide-vue-next'
 import PageHeader from '@/components/PageHeader/index.vue'
 import { useViewModel } from './useViewModel'
 
 const {
     t,
-    usingServer,
-    serverEnabledInput,
-    serverUrlInput,
-    serverBusy,
-    serverOnline,
-    serverStatusMsg,
-    serverCounts,
-    saveServerSettings,
-    refreshServerHealth,
-    syncFromServer,
     hasPassword,
     gateTitle,
     gateHint,
@@ -133,7 +123,7 @@ const {
         </template>
       </fieldset>
       <p class="text-xs opacity-60 mt-4">
-        {{ usingServer ? t('designated.serverNote') : t('designated.localNote') }}
+        {{ t('designated.localNote') }}
       </p>
     </div>
 
@@ -352,53 +342,9 @@ const {
       </details>
 
       <p class="text-xs opacity-60 mt-4">
-        {{ usingServer ? t('designated.serverNote') : t('designated.localNote') }}
+        {{ t('designated.localNote') }}
       </p>
     </div>
-
-    <!-- 服务端校验设置（始终可见） -->
-    <details class="mt-8 collapse collapse-arrow bg-base-200 rounded-box">
-      <summary class="flex flex-wrap items-center gap-2 text-sm font-medium collapse-title">
-        <Server class="w-4 h-4" />
-        {{ t('designated.serverSection') }}
-        <span
-          v-if="usingServer"
-          class="badge badge-xs"
-          :class="serverOnline === true ? 'badge-success' : serverOnline === false ? 'badge-error' : 'badge-ghost'"
-        >
-          {{ serverOnline === true ? t('designated.serverConnected') : serverOnline === false ? t('designated.serverOffline') : '…' }}
-        </span>
-      </summary>
-      <div class="space-y-2 text-sm collapse-content">
-        <p class="text-xs opacity-70">
-          {{ t('designated.serverDesc') }}
-        </p>
-        <label class="flex gap-2 items-center cursor-pointer">
-          <input v-model="serverEnabledInput" type="checkbox" class="toggle toggle-sm toggle-primary">
-          <span>{{ t('designated.serverEnable') }}</span>
-        </label>
-        <input
-          v-model="serverUrlInput" type="text" :disabled="!serverEnabledInput"
-          class="w-full max-w-md input input-bordered input-sm"
-          :placeholder="t('designated.serverUrlPlaceholder')"
-        >
-        <div class="flex flex-wrap gap-2">
-          <button class="btn btn-primary btn-sm" :disabled="serverBusy" @click="saveServerSettings">
-            {{ t('designated.serverSaveBtn') }}
-          </button>
-          <button v-if="usingServer" class="btn btn-ghost btn-sm" :disabled="serverBusy" @click="refreshServerHealth(true)">
-            {{ t('designated.serverTestBtn') }}
-          </button>
-          <button v-if="usingServer" class="btn btn-ghost btn-sm" :disabled="serverBusy" @click="syncFromServer()">
-            {{ t('designated.serverSyncBtn') }}
-          </button>
-        </div>
-        <div v-if="usingServer" class="text-xs opacity-70 space-y-0.5">
-          <div>{{ t('designated.serverStatusLabel') }}: {{ serverStatusMsg || '…' }}</div>
-          <div>{{ t('designated.serverCounts', { d: serverCounts.designations, a: serverCounts.audit }) }}</div>
-        </div>
-      </div>
-    </details>
   </div>
 </template>
 

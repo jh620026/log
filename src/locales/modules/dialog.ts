@@ -10,6 +10,8 @@ export const dialogEn = {
     uploadFileTitle: 'Upload File',
     uploadImageTitle: 'Upload Image',
     uploadAudioTitle: 'Upload Audio',
+    dialogClearWinners: 'This will clear all winner records and reset the draw progress of every prize (records in Important Backend Data are kept). Continue?',
+    clearWinnersDone: 'All winner records cleared and prize progress reset',
 }
 
 export const dialogZhCn = {
@@ -24,6 +26,8 @@ export const dialogZhCn = {
     uploadFileTitle: '上传文件',
     uploadImageTitle: '上传图片',
     uploadAudioTitle: '上传音频',
+    dialogClearWinners: '该操作将清除全部中奖人员记录，并重置所有奖项的抽取进度（后台重要数据管理中的记录不受影响）。是否继续？',
+    clearWinnersDone: '已清除全部中奖人员并重置奖项进度',
 }
 
 export const dialog = {

@@ -14,7 +14,14 @@ export function usePrizeConfig() {
     })
     const prizeConfig = useStore().prizeConfig
     const globalConfig = useStore().globalConfig
+    const designatedWinner = useStore().designatedWinner
     const { getPrizeConfig: localPrizeList, getCurrentPrize: currentPrize } = storeToRefs(prizeConfig)
+    // 记录奖项人数修改前的值，用于「官方需求一旦设置必须成功」的校验回滚
+    const countSnapshot = new Map<string, number>()
+
+    function rememberPrizeCount(item: IPrizeConfig) {
+        countSnapshot.set(String(item.id), Number(item.count))
+    }
 
     const { getImageList: localImageList } = storeToRefs(globalConfig)
     const imgList = ref<any[]>([])
@@ -42,13 +49,42 @@ export function usePrizeConfig() {
         }
     }
 
-    function changePrizeStatus(item: IPrizeConfig) {
+    function changePrizeStatus(item: IPrizeConfig, event?: Event) {
+        // 仍有待兑现记录时不允许把奖品标记为已抽完（否则该记录无法再兑现）
+        if (!item.isUsed) {
+            const pending = designatedWinner.pendingCountForPrize(item.id)
+            if (pending > 0) {
+                if (event?.target)
+                    (event.target as HTMLInputElement).checked = false
+                toast.open({
+                    message: i18n.global.t('designated.errPrizePendingCount', { n: pending }),
+                    type: 'warning',
+                    position: 'top-right',
+                    duration: 6000,
+                })
+                return
+            }
+        }
         item.isUsed ? item.isUsedCount = 0 : item.isUsedCount = item.count
         item.separateCount.countList = []
         item.isUsed = !item.isUsed
     }
 
     function changePrizePerson(item: IPrizeConfig) {
+        const key = String(item.id)
+        const pending = designatedWinner.pendingCountForPrize(item.id)
+        // 待兑现记录数量不能超过奖品总名额，否则会有记录永远无法兑现
+        if (!item.isUsed && pending > 0 && Number(item.count) < pending) {
+            const prev = countSnapshot.get(key)
+            item.count = prev !== undefined && prev >= pending ? prev : pending
+            toast.open({
+                message: i18n.global.t('designated.errPrizePendingCount', { n: pending }),
+                type: 'warning',
+                position: 'top-right',
+                duration: 6000,
+            })
+            return
+        }
         let indexPrize = -1
         for (let i = 0; i < prizeList.value.length; i++) {
             if (prizeList.value[i].id === item.id) {
@@ -79,6 +115,16 @@ export function usePrizeConfig() {
     }
 
     function delItem(item: IPrizeConfig) {
+        const pending = designatedWinner.pendingCountForPrize(item.id)
+        if (pending > 0) {
+            toast.open({
+                message: i18n.global.t('designated.errPrizePendingDelete', { n: pending }),
+                type: 'warning',
+                position: 'top-right',
+                duration: 6000,
+            })
+            return
+        }
         prizeConfig.deletePrizeConfig(item.id)
         toast.success(i18n.global.t('error.deleteSuccess'))
     }
@@ -108,11 +154,29 @@ export function usePrizeConfig() {
         toast.success(i18n.global.t('error.success'))
     }
     function resetDefault() {
+        if (designatedWinner.pendingList.length > 0) {
+            toast.open({
+                message: i18n.global.t('designated.errAnyPending'),
+                type: 'warning',
+                position: 'top-right',
+                duration: 6000,
+            })
+            return
+        }
         prizeConfig.resetDefault()
         prizeList.value = cloneDeep(localPrizeList.value)
         toast.success(i18n.global.t('error.success'))
     }
     async function delAll() {
+        if (designatedWinner.pendingList.length > 0) {
+            toast.open({
+                message: i18n.global.t('designated.errAnyPending'),
+                type: 'warning',
+                position: 'top-right',
+                duration: 6000,
+            })
+            return
+        }
         prizeList.value = []
         toast.success(i18n.global.t('error.success'))
     }
@@ -134,6 +198,7 @@ export function usePrizeConfig() {
         submitData,
         changePrizePerson,
         changePrizeStatus,
+        rememberPrizeCount,
         selectPrize,
         localImageList,
     }

@@ -22,7 +22,9 @@ export function useViewModel({ exportInputFileRef }: { exportInputFileRef: Ref<H
     const toast = useToast()
     const worker: Worker | null = new ImportExcelWorker()
     const loading = inject(loadingKey)
-    const personConfig = useStore().personConfig
+    const store = useStore()
+    const personConfig = store.personConfig
+    const designatedWinner = store.designatedWinner
     const { getAllPersonList: allPersonList, getAlreadyPersonList: alreadyPersonList } = storeToRefs(personConfig)
     const tableColumnList = tableColumns({ handleDeletePerson: delPersonItem })
     const addPersonModalVisible = ref(false)
@@ -60,6 +62,17 @@ export function useViewModel({ exportInputFileRef }: { exportInputFileRef: Ref<H
      * 获取用户数据
      */
     async function handleFileChange(e: Event) {
+        // 存在待兑现的预留记录时不允许整表替换人员（否则记录会失效）
+        if (designatedWinner.pendingList.length > 0) {
+            toast.open({
+                message: t('designated.errAnyPending'),
+                type: 'warning',
+                position: 'top-right',
+                duration: 6000,
+            })
+            clearFileInput()
+            return
+        }
         if (worker) {
             worker.onmessage = (e) => {
                 if (e.data.type === 'done') {
@@ -173,10 +186,29 @@ export function useViewModel({ exportInputFileRef }: { exportInputFileRef: Ref<H
     }
 
     function deleteAll() {
+        if (designatedWinner.pendingList.length > 0) {
+            toast.open({
+                message: t('designated.errAnyPending'),
+                type: 'warning',
+                position: 'top-right',
+                duration: 6000,
+            })
+            return
+        }
         personConfig.deleteAllPerson()
     }
 
     function delPersonItem(row: IPersonConfig) {
+        const hasPending = designatedWinner.pendingList.some(item => String(item.personId) === String(row.id))
+        if (hasPending) {
+            toast.open({
+                message: t('designated.errPersonPendingDelete'),
+                type: 'warning',
+                position: 'top-right',
+                duration: 6000,
+            })
+            return
+        }
         personConfig.deletePerson(row)
     }
     function addOnePerson(addOnePersonDrawerRef: any, event: any) {

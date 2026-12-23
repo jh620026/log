@@ -149,7 +149,7 @@ export const usePersonConfig = defineStore('person', () => {
         personDb.deleteAll('alreadyPersonList')
     }
     // 重置已中奖人员
-    function resetAlreadyPerson() {
+    async function resetAlreadyPerson() {
         // 把已中奖人员合并到未中奖人员，要验证是否已存在
         personConfig.value.allPersonList.forEach((item: IPersonConfig) => {
             item.isWin = false
@@ -159,9 +159,9 @@ export const usePersonConfig = defineStore('person', () => {
         })
         personConfig.value.alreadyPersonList = []
         const allPersonListRaw = toRaw(personConfig.value.allPersonList)
-        personDb.deleteAll('allPersonList')
-        personDb.setAllData('allPersonList', allPersonListRaw)
-        personDb.deleteAll('alreadyPersonList')
+        await personDb.deleteAll('allPersonList')
+        await personDb.setAllData('allPersonList', allPersonListRaw)
+        await personDb.deleteAll('alreadyPersonList')
     }
     function setDefaultPersonList() {
         personConfig.value.allPersonList = defaultPersonList.map((item: any) => {

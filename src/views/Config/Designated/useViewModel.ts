@@ -1,6 +1,5 @@
 import type { DesignatedWinner, DesignationAuditEntry, DesignationStatus } from '@/store/designatedWinner'
 import type { IPersonConfig, IPrizeConfig } from '@/types/storeType'
-import type { ServerState } from '@/utils/designatedServer'
 import dayjs from 'dayjs'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -14,24 +13,6 @@ import {
     setSecondPassword,
     verifySecondPassword,
 } from '@/utils/designatedAuth'
-import {
-    apiChangePassword,
-    apiClear,
-    apiDesignate,
-    apiHealth,
-    apiLogin,
-    apiLogout,
-    apiReset,
-    apiRevoke,
-    apiSetup,
-    apiState,
-    clearServerToken,
-    DesignatedServerError,
-    getServerConfig,
-    normalizeBaseUrl,
-    saveServerConfig,
-    setServerToken,
-} from '@/utils/designatedServer'
 import { downloadTextFile, isTauri, pickSavePath, writeTextFile } from '@/utils/tauriBridge'
 
 export function useViewModel() {
@@ -44,185 +25,24 @@ export function useViewModel() {
         toast.open({ message, type, position: 'top-right' })
     }
 
-    function errMsg(error: any): string {
-        return error?.message || String(error)
-    }
-
-    // ---------- 服务端校验配置 ----------
-    const savedServerConfig = getServerConfig()
-    const serverEnabled = ref(savedServerConfig.enabled)
-    const serverUrl = ref(savedServerConfig.baseUrl)
-    const serverEnabledInput = ref(savedServerConfig.enabled)
-    const serverUrlInput = ref(savedServerConfig.baseUrl)
-    const usingServer = computed(() => serverEnabled.value && !!serverUrl.value)
-    const serverBusy = ref(false)
-    const serverOnline = ref<boolean | null>(null)
-    const serverStatusMsg = ref('')
-    const serverHasPassword = ref(false)
-    const serverPasswordUpdatedAt = ref('')
-    const serverPasswordAlgo = ref('')
-    const serverCounts = ref({ designations: 0, audit: 0 })
-
     // ---------- 进入密码验证 ----------
-    // 本地模式：后台重要数据管理使用进入密码（每次进入本页都需验证）；
-    // 服务端模式：指定名单以服务端会话为准，仍需在服务端登录验证。
-    const hasPassword = ref(usingServer.value ? false : hasSecondPassword())
-    const localSecondUnlocked = ref(false)
-    const serverUnlocked = ref(false)
-    const unlocked = computed<boolean>({
-        get: () => (usingServer.value ? serverUnlocked.value : localSecondUnlocked.value),
-        set: (value: boolean) => {
-            if (usingServer.value) {
-                serverUnlocked.value = value
-            }
-            else {
-                localSecondUnlocked.value = value
-            }
-        },
-    })
-    const passwordUpdatedAt = ref(usingServer.value ? '' : secondPasswordUpdatedAt())
-    const passwordAlgo = ref(usingServer.value ? '' : secondPasswordAlgorithm())
+    // 后台重要数据管理使用进入密码（每次进入本页都需验证）。
+    const hasPassword = ref(hasSecondPassword())
+    const unlocked = ref(false)
+    const passwordUpdatedAt = ref(secondPasswordUpdatedAt())
+    const passwordAlgo = ref(secondPasswordAlgorithm())
     const passwordBusy = ref(false)
     const passwordInput = ref('')
     const passwordConfirm = ref('')
     const resetMode = ref(false)
 
-    // 验证区标题/提示：本地模式=进入密码，服务端模式=服务端登录
-    const gateTitle = computed(() => (usingServer.value ? t('designated.serverGateTitle') : t('designated.adminTitle')))
-    const gateHint = computed(() => {
-        if (usingServer.value) {
-            return hasPassword.value ? t('designated.serverGateEnterHint') : t('designated.serverGateSetHint')
-        }
-        return hasPassword.value ? t('designated.enterPasswordHint') : t('designated.setPasswordHint')
-    })
+    const gateTitle = computed(() => t('designated.adminTitle'))
+    const gateHint = computed(() => (hasPassword.value ? t('designated.enterPasswordHint') : t('designated.setPasswordHint')))
 
     function refreshPasswordMeta() {
-        if (usingServer.value) {
-            hasPassword.value = serverHasPassword.value
-            passwordUpdatedAt.value = serverPasswordUpdatedAt.value
-            passwordAlgo.value = serverPasswordAlgo.value
-            return
-        }
         hasPassword.value = hasSecondPassword()
         passwordUpdatedAt.value = secondPasswordUpdatedAt()
         passwordAlgo.value = secondPasswordAlgorithm()
-    }
-
-    /** 用服务端返回的权威状态刷新本地缓存与界面信息 */
-    function applySessionState(state: ServerState) {
-        designated.applyServerState(state)
-        serverHasPassword.value = state.hasPassword
-        serverPasswordUpdatedAt.value = state.passwordUpdatedAt || ''
-        serverPasswordAlgo.value = state.passwordAlgo || ''
-        serverCounts.value = {
-            designations: state.designations.length,
-            audit: state.auditLog.length,
-        }
-        if (usingServer.value) {
-            hasPassword.value = state.hasPassword
-            passwordUpdatedAt.value = state.passwordUpdatedAt || ''
-            passwordAlgo.value = state.passwordAlgo || ''
-        }
-    }
-
-    /** 检查服务端连通性与密码状态 */
-    async function refreshServerHealth(showError = false): Promise<boolean> {
-        if (!serverEnabled.value || !serverUrl.value) {
-            serverOnline.value = null
-            return false
-        }
-        serverBusy.value = true
-        try {
-            const health = await apiHealth()
-            serverOnline.value = true
-            serverHasPassword.value = health.hasPassword
-            serverPasswordUpdatedAt.value = health.passwordUpdatedAt || ''
-            serverPasswordAlgo.value = health.passwordAlgo || ''
-            serverCounts.value = {
-                designations: health.designationCount,
-                audit: health.auditCount,
-            }
-            serverStatusMsg.value = t('designated.serverConnected')
-            refreshPasswordMeta()
-            return true
-        }
-        catch (error) {
-            serverOnline.value = false
-            serverStatusMsg.value = errMsg(error)
-            if (showError) {
-                notify(errMsg(error), 'error')
-            }
-            return false
-        }
-        finally {
-            serverBusy.value = false
-        }
-    }
-
-    /** 拉取服务端权威名单并刷新本地缓存（只读，不需要登录） */
-    async function syncFromServer(silent = false): Promise<boolean> {
-        if (!usingServer.value) {
-            return false
-        }
-        serverBusy.value = true
-        try {
-            const state = await apiState()
-            serverOnline.value = true
-            serverStatusMsg.value = t('designated.serverConnected')
-            applySessionState(state)
-            if (!silent) {
-                notify(t('designated.serverSynced'), 'success')
-            }
-            return true
-        }
-        catch (error) {
-            serverOnline.value = false
-            serverStatusMsg.value = errMsg(error)
-            if (!silent) {
-                notify(errMsg(error), 'error')
-            }
-            return false
-        }
-        finally {
-            serverBusy.value = false
-        }
-    }
-
-    /** 保存服务端设置（启用后立即检查连通性并拉取权威名单） */
-    async function saveServerSettings() {
-        const url = normalizeBaseUrl(serverUrlInput.value)
-        if (serverEnabledInput.value && !url) {
-            notify(t('designated.serverNeedUrl'), 'warning')
-            return
-        }
-        if (serverEnabledInput.value && !/^https?:\/\/\S+$/i.test(url)) {
-            notify(t('designated.serverBadUrl'), 'warning')
-            return
-        }
-        const cfg = saveServerConfig({ enabled: serverEnabledInput.value, baseUrl: url })
-        serverEnabled.value = cfg.enabled
-        serverUrl.value = cfg.baseUrl
-        serverUrlInput.value = cfg.baseUrl
-        serverEnabledInput.value = cfg.enabled
-        clearServerToken()
-        unlocked.value = false
-        resetMode.value = false
-        passwordInput.value = ''
-        passwordConfirm.value = ''
-        designated.clearDrawProofs()
-        if (cfg.enabled && cfg.baseUrl) {
-            const healthOk = await refreshServerHealth(true)
-            if (healthOk) {
-                await syncFromServer(true)
-                notify(t('designated.serverSaved'), 'success')
-            }
-        }
-        else {
-            serverOnline.value = null
-            serverStatusMsg.value = ''
-            refreshPasswordMeta()
-            notify(t('designated.serverDisabled'), 'success')
-        }
     }
 
     async function submitPassword() {
@@ -230,50 +50,6 @@ export function useViewModel() {
             return
         }
         const pw = passwordInput.value
-        if (usingServer.value) {
-            const isSetup = !serverHasPassword.value
-            if (isSetup) {
-                if (pw.length < 4) {
-                    notify(t('designated.passwordTooShort'), 'warning')
-                    return
-                }
-                if (pw !== passwordConfirm.value) {
-                    notify(t('designated.passwordMismatch'), 'warning')
-                    return
-                }
-            }
-            else if (!pw) {
-                notify(t('designated.enterPasswordHint'), 'warning')
-                return
-            }
-            passwordBusy.value = true
-            try {
-                const session = isSetup ? await apiSetup(pw) : await apiLogin(pw)
-                setServerToken(session.token)
-                serverOnline.value = true
-                serverStatusMsg.value = t('designated.serverConnected')
-                applySessionState(session.state)
-                unlocked.value = true
-                passwordInput.value = ''
-                passwordConfirm.value = ''
-                notify(isSetup ? t('designated.passwordSet') : t('designated.loginSuccess'), 'success')
-            }
-            catch (error: any) {
-                if (error instanceof DesignatedServerError) {
-                    serverOnline.value = !error.network
-                    serverStatusMsg.value = errMsg(error)
-                }
-                if (error?.code === 409 && isSetup) {
-                    // 服务端已有密码（可能是本地缓存的"未设密码"状态过期了）
-                    await refreshServerHealth()
-                }
-                notify(errMsg(error), 'error')
-            }
-            finally {
-                passwordBusy.value = false
-            }
-            return
-        }
         if (!hasPassword.value) {
             if (pw.length < 4) {
                 notify(t('designated.passwordTooShort'), 'warning')
@@ -326,24 +102,10 @@ export function useViewModel() {
     }
 
     async function confirmReset() {
-        if (usingServer.value) {
-            try {
-                const res = await apiReset()
-                clearServerToken()
-                unlocked.value = false
-                applySessionState(res.state)
-            }
-            catch (error) {
-                notify(errMsg(error), 'error')
-                return
-            }
-        }
-        else {
-            resetSecondCredential()
-            localSecondUnlocked.value = false
-            designated.resetForAdminReset()
-            refreshPasswordMeta()
-        }
+        resetSecondCredential()
+        unlocked.value = false
+        designated.resetForAdminReset()
+        refreshPasswordMeta()
         resetMode.value = false
         passwordInput.value = ''
         passwordConfirm.value = ''
@@ -361,46 +123,10 @@ export function useViewModel() {
         oldPw.value = ''
         newPw.value = ''
         newPw2.value = ''
-        if (usingServer.value) {
-            const pending = apiLogout().catch(() => {})
-            clearServerToken()
-            void pending
-        }
     }
 
     async function submitChangePassword() {
         if (passwordBusy.value) {
-            return
-        }
-        if (usingServer.value) {
-            if (newPw.value.length < 4) {
-                notify(t('designated.passwordTooShort'), 'warning')
-                return
-            }
-            if (newPw.value !== newPw2.value) {
-                notify(t('designated.passwordMismatch'), 'warning')
-                return
-            }
-            passwordBusy.value = true
-            try {
-                const res = await apiChangePassword(oldPw.value, newPw.value)
-                applySessionState(res.state)
-                oldPw.value = ''
-                newPw.value = ''
-                newPw2.value = ''
-                notify(t('designated.passwordUpdated'), 'success')
-            }
-            catch (error: any) {
-                if (error?.code === 400 && /原密码/.test(error?.message || '')) {
-                    notify(t('designated.oldPasswordWrong'), 'error')
-                }
-                else {
-                    notify(errMsg(error), 'error')
-                }
-            }
-            finally {
-                passwordBusy.value = false
-            }
             return
         }
         passwordBusy.value = true
@@ -520,44 +246,22 @@ export function useViewModel() {
             notify(t('designated.errDuplicate'), 'warning')
             return
         }
-        if (usingServer.value) {
-            try {
-                const res = await apiDesignate({
-                    prizeId: String(prize.id),
-                    prizeName: prize.name,
-                    personId: person.id,
-                    personName: person.name,
-                    personUid: person.uid || '',
-                    note: noteInput.value,
-                    remainingSlots: remaining,
-                })
-                applySessionState(res.state)
-            }
-            catch (error) {
-                notify(errMsg(error), 'error')
-                return
-            }
+        // 官方需求一旦设置必须成功：已获得过本奖品、或已中奖且本奖品不允许重复中奖的人员无法再兑现，直接拒绝
+        const personHasPrize = (person.prizeId || []).map(String).includes(String(prize.id))
+        if (personHasPrize) {
+            notify(t('designated.errPersonSamePrize'), 'warning')
+            return
         }
-        else {
-            designated.addDesignation({ prize, person, note: noteInput.value })
+        if (person.isWin && !prize.isAll) {
+            notify(t('designated.errPersonWon'), 'warning')
+            return
         }
+        designated.addDesignation({ prize, person, note: noteInput.value })
         noteInput.value = ''
         notify(t('designated.addSuccess'), 'success')
     }
 
     async function revoke(id: string) {
-        if (usingServer.value) {
-            try {
-                const res = await apiRevoke(id)
-                applySessionState(res.state)
-            }
-            catch (error) {
-                notify(errMsg(error), 'error')
-                return
-            }
-            notify(t('designated.revokeDone'), 'success')
-            return
-        }
         if (designated.revokeDesignation(id)) {
             notify(t('designated.revokeDone'), 'success')
         }
@@ -571,19 +275,7 @@ export function useViewModel() {
         confirmingClear.value = false
     }
     async function clearAllDesignations() {
-        if (usingServer.value) {
-            try {
-                const res = await apiClear()
-                applySessionState(res.state)
-            }
-            catch (error) {
-                notify(errMsg(error), 'error')
-                return
-            }
-        }
-        else {
-            designated.clearAll()
-        }
+        designated.clearAll()
         confirmingClear.value = false
         notify(t('designated.cleared'), 'success')
     }
@@ -671,25 +363,9 @@ export function useViewModel() {
         }
     }
 
-    // 进入页面时若启用了服务端校验，先检查连通性与密码状态
-    if (usingServer.value) {
-        void refreshServerHealth()
-    }
-
     return {
         t,
         designated,
-        // 服务端校验
-        usingServer,
-        serverEnabledInput,
-        serverUrlInput,
-        serverBusy,
-        serverOnline,
-        serverStatusMsg,
-        serverCounts,
-        saveServerSettings,
-        refreshServerHealth,
-        syncFromServer,
         // 验证
         hasPassword,
         gateTitle,

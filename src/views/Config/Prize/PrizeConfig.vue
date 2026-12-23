@@ -7,7 +7,7 @@ import EditSeparateDialog from '@/components/NumberSeparate/EditSeparateDialog.v
 import PageHeader from '@/components/PageHeader/index.vue'
 import { usePrizeConfig } from './usePrizeConfig'
 
-const { addPrize, resetDefault, delAll, delItem, prizeList, currentPrize, selectedPrize, submitData, changePrizePerson, changePrizeStatus, selectPrize, localImageList } = usePrizeConfig()
+const { addPrize, resetDefault, delAll, delItem, prizeList, currentPrize, selectedPrize, submitData, changePrizePerson, changePrizeStatus, rememberPrizeCount, selectPrize, localImageList } = usePrizeConfig()
 const { t } = useI18n()
 </script>
 
@@ -76,6 +76,7 @@ const { t } = useI18n()
           </div>
           <input
             v-model="item.count" type="number" :placeholder="t('placeHolder.winnerCount')" class="w-full max-w-xs p-0 m-0 input-sm input input-bordered"
+            @focus="rememberPrizeCount(item)"
             @change="changePrizePerson(item)"
           >
           <div class="tooltip tooltip-bottom w-full" :data-tip="`${t('table.isDone') + item.isUsedCount}/${item.count}`">
@@ -88,7 +89,7 @@ const { t } = useI18n()
           </div>
           <input
             type="checkbox" :checked="item.isUsed" class="border-solid checkbox checkbox-secondary border"
-            @change="changePrizeStatus(item)"
+            @change="changePrizeStatus(item, $event)"
           >
         </label>
         <label class="w-full max-w-xs form-control">

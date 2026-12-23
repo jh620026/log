@@ -10,11 +10,9 @@
  * 数据持久化在 localStorage['designatedWinnerConfig']，并随数据包导出。
  */
 import type { IPersonConfig, IPrizeConfig } from '@/types/storeType'
-import type { ServerProof, ServerState } from '@/utils/designatedServer'
 import dayjs from 'dayjs'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { apiFulfill, apiResolve } from '@/utils/designatedServer'
 
 export const DESIGNATED_STORAGE_KEY = 'designatedWinnerConfig'
 
@@ -85,8 +83,6 @@ export const useDesignatedWinner = defineStore('designatedWinner', () => {
     const persisted = loadPersisted()
     const designations = ref<DesignatedWinner[]>(persisted.designations)
     const auditLog = ref<DesignationAuditEntry[]>(persisted.auditLog)
-    /** 服务端模式：resolve 签发的一次性抽奖凭证（按奖品），仅存内存 */
-    const pendingDrawProofs = new Map<string, ServerProof>()
 
     const pendingList = computed(() => designations.value.filter(d => d.status === 'pending'))
 
@@ -202,80 +198,6 @@ export const useDesignatedWinner = defineStore('designatedWinner', () => {
         persist()
     }
 
-    /**
-     * 服务端模式：用服务端返回的权威状态覆盖本地缓存（指定名单 + 审计日志）。
-     * 本地缓存只用于离线展示/导出，不再是判定依据。
-     */
-    function applyServerState(state: Pick<ServerState, 'designations' | 'auditLog'>): void {
-        designations.value = Array.isArray(state.designations) ? (state.designations as DesignatedWinner[]) : []
-        auditLog.value = Array.isArray(state.auditLog) ? (state.auditLog as DesignationAuditEntry[]) : []
-        persist()
-    }
-
-    // ---------- 抽奖流程（服务端模式） ----------
-
-    /**
-     * 服务端模式下的指定名额解析：由服务端从权威名单中选出本轮必中人员并签发 proof。
-     * 服务端不可达时抛错，调用方应放弃应用本地指定（不得用未校验的本地数据）。
-     */
-    async function resolveForDrawServer(
-        prize: IPrizeConfig,
-        pool: IPersonConfig[],
-        maxCount: number,
-    ): Promise<{ persons: IPersonConfig[], designationIds: string[], proofIssued: boolean }> {
-        const key = String(prize.id)
-        const res = await apiResolve({
-            prizeId: key,
-            prizeName: prize.name,
-            pool: pool.map(p => p.id),
-            maxCount,
-        })
-        applyServerState(res.state)
-        if (res.proof) {
-            pendingDrawProofs.set(key, res.proof)
-        }
-        else {
-            pendingDrawProofs.delete(key)
-        }
-        const poolById = new Map(pool.map(p => [String(p.id), p]))
-        const persons = res.personIds
-            .map(id => poolById.get(String(id)))
-            .filter((p): p is IPersonConfig => !!p)
-        return { persons, designationIds: res.appliedIds, proofIssued: !!res.proof }
-    }
-
-    /**
-     * 服务端模式下的指定兑现：必须携带 resolve 签发的 proof，服务端验签后才标记已兑现。
-     * 本轮没有指定名额（无 proof）时直接返回，不请求服务端。
-     */
-    async function fulfillForWinnersServer(
-        prize: IPrizeConfig,
-        winners: IPersonConfig[],
-    ): Promise<{ requested: boolean, fulfilled: number }> {
-        const key = String(prize.id)
-        const proof = pendingDrawProofs.get(key)
-        if (!proof) {
-            return { requested: false, fulfilled: 0 }
-        }
-        const res = await apiFulfill({
-            prizeId: key,
-            winnerIds: winners.map(w => w.id),
-            proof,
-        })
-        pendingDrawProofs.delete(key)
-        applyServerState(res.state)
-        return { requested: true, fulfilled: res.fulfilled }
-    }
-
-    /** 清空内存中的抽奖凭证（放弃/取消抽奖、切换模式时调用） */
-    function clearDrawProofs(): void {
-        pendingDrawProofs.clear()
-    }
-
-    function hasDrawProof(prizeId: string | number): boolean {
-        return pendingDrawProofs.has(String(prizeId))
-    }
-
     // ---------- 抽奖流程 ----------
 
     /**
@@ -361,10 +283,5 @@ export const useDesignatedWinner = defineStore('designatedWinner', () => {
         recordPasswordChanged,
         resolveForDraw,
         fulfillForWinners,
-        applyServerState,
-        resolveForDrawServer,
-        fulfillForWinnersServer,
-        clearDrawProofs,
-        hasDrawProof,
     }
 })
