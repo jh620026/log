@@ -3,17 +3,24 @@ import Layout from '@/layout/index.vue'
 import i18n from '@/locales/i18n'
 import Home from '@/views/Home/index.vue'
 
+/**
+ * 路由基础路径，与 vite.config.ts 中的 base 保持一致：
+ *   - 默认 /log-lottery（原项目部署路径）
+ *   - 部署到 jh620026/log 这类 GitHub Pages 项目站点时，由 VITE_BASE 覆盖为 /log
+ */
+const ROUTE_BASE = (import.meta.env.BASE_URL || '/log-lottery/').replace(/\/+$/, '') || '/log-lottery'
+
 export const configRoutes = {
-    path: '/log-lottery/config',
+    path: `${ROUTE_BASE}/config`,
     name: 'Config',
     component: () => import('@/views/Config/index.vue'),
     children: [
         {
             path: '',
-            redirect: '/log-lottery/config/person',
+            redirect: `${ROUTE_BASE}/config/person`,
         },
         {
-            path: '/log-lottery/config/person',
+            path: `${ROUTE_BASE}/config/person`,
             name: 'PersonConfig',
             component: () => import('@/views/Config/Person/index.vue'),
             meta: {
@@ -23,10 +30,10 @@ export const configRoutes = {
             children: [
                 {
                     path: '',
-                    redirect: '/log-lottery/config/person/all',
+                    redirect: `${ROUTE_BASE}/config/person/all`,
                 },
                 {
-                    path: '/log-lottery/config/person/all',
+                    path: `${ROUTE_BASE}/config/person/all`,
                     name: 'AllPersonConfig',
                     component: () => import('@/views/Config/Person/PersonAll/index.vue'),
                     meta: {
@@ -35,7 +42,7 @@ export const configRoutes = {
                     },
                 },
                 {
-                    path: '/log-lottery/config/person/already',
+                    path: `${ROUTE_BASE}/config/person/already`,
                     name: 'AlreadyPerson',
                     component: () => import('@/views/Config/Person/PersonAlready/index.vue'),
                     meta: {
@@ -55,7 +62,7 @@ export const configRoutes = {
             ],
         },
         {
-            path: '/log-lottery/config/prize',
+            path: `${ROUTE_BASE}/config/prize`,
             name: 'PrizeConfig',
             component: () => import('@/views/Config/Prize/PrizeConfig.vue'),
             meta: {
@@ -64,16 +71,16 @@ export const configRoutes = {
             },
         },
         {
-            path: '/log-lottery/config/global',
+            path: `${ROUTE_BASE}/config/global`,
             name: 'GlobalConfig',
-            redirect: '/log-lottery/config/global/all',
+            redirect: `${ROUTE_BASE}/config/global/all`,
             meta: {
                 title: i18n.global.t('sidebar.globalSetting'),
                 icon: 'global',
             },
             children: [
                 {
-                    path: '/log-lottery/config/global/face',
+                    path: `${ROUTE_BASE}/config/global/face`,
                     name: 'FaceConfig',
                     component: () => import('@/views/Config/Global/FaceConfig/index.vue'),
                     meta: {
@@ -82,7 +89,7 @@ export const configRoutes = {
                     },
                 },
                 {
-                    path: '/log-lottery/config/global/image',
+                    path: `${ROUTE_BASE}/config/global/image`,
                     name: 'ImageConfig',
                     component: () => import('@/views/Config/Global/ImageConfig/index.vue'),
                     meta: {
@@ -91,7 +98,7 @@ export const configRoutes = {
                     },
                 },
                 {
-                    path: '/log-lottery/config/global/music',
+                    path: `${ROUTE_BASE}/config/global/music`,
                     name: 'MusicConfig',
                     component: () => import('@/views/Config/Global/MusicConfig/index.vue'),
                     meta: {
@@ -102,7 +109,7 @@ export const configRoutes = {
             ],
         },
         {
-            path: '/log-lottery/config/server',
+            path: `${ROUTE_BASE}/config/server`,
             name: 'Server',
             component: () => import('@/views/Config/Server/index.vue'),
             meta: {
@@ -112,7 +119,7 @@ export const configRoutes = {
             },
         },
         {
-            path: '/log-lottery/config/data-manager',
+            path: `${ROUTE_BASE}/config/data-manager`,
             name: 'DataManager',
             component: () => import('@/views/Config/DataManager/index.vue'),
             meta: {
@@ -121,7 +128,7 @@ export const configRoutes = {
             },
         },
         {
-            path: '/log-lottery/config/designated',
+            path: `${ROUTE_BASE}/config/designated`,
             name: 'DesignatedWinners',
             component: () => import('@/views/Config/Designated/index.vue'),
             meta: {
@@ -130,7 +137,7 @@ export const configRoutes = {
             },
         },
         {
-            path: '/log-lottery/config/readme',
+            path: `${ROUTE_BASE}/config/readme`,
             name: 'Readme',
             component: () => import('@/views/Config/Readme/index.vue'),
             meta: {
@@ -143,25 +150,25 @@ export const configRoutes = {
 const routes = [
     {
         path: '/',
-        redirect: '/log-lottery',
+        redirect: ROUTE_BASE,
     },
     {
-        path: '/log-lottery',
+        path: ROUTE_BASE,
         component: Layout,
-        redirect: '/log-lottery/home',
+        redirect: `${ROUTE_BASE}/home`,
         children: [
             {
-                path: '/log-lottery/home',
+                path: `${ROUTE_BASE}/home`,
                 name: 'Home',
                 component: Home,
             },
             {
-                path: '/log-lottery/demo',
+                path: `${ROUTE_BASE}/demo`,
                 name: 'Demo',
                 component: () => import('@/views/Demo/index.vue'),
             },
             {
-                path: '/log-lottery/mobile',
+                path: `${ROUTE_BASE}/mobile`,
                 name: 'Mobile',
                 meta: {
                     isMobile: true,

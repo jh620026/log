@@ -17,6 +17,7 @@ import i18n from '@/locales/i18n'
 import useStore from '@/store'
 import { useDesignatedWinner } from '@/store/designatedWinner'
 import { selectCard } from '@/utils'
+import { preloadAvatars } from '@/utils/avatarLoader'
 import { rgba } from '@/utils/color'
 import { LotteryStatus } from './type'
 import { confettiFire, createSphereVertices, createTableVertices, getRandomElements, initTableData } from './utils'
@@ -139,10 +140,14 @@ export function useViewModel() {
             if (isShowAvatar.value) {
                 const avatar = document.createElement('img')
                 avatar.className = 'card-avatar'
-                avatar.src = tableData.value[i].avatar
+                // 首屏不阻塞：异步解码 + 懒加载，先渲染布局再填充像素
+                avatar.decoding = 'async'
+                avatar.loading = 'lazy'
+                avatar.draggable = false
                 avatar.alt = 'avatar'
                 avatar.style.width = '140px'
                 avatar.style.height = '140px'
+                avatar.src = tableData.value[i].avatar
                 element.appendChild(avatar)
             }
             else {
@@ -977,6 +982,31 @@ export function useViewModel() {
         controls.value = null
     }
     /**
+     * @description: 预热首页头像
+     * 照片墙 / 3D 球会在随机切换时反复读取头像，提前把「当前卡片 + 全部人员」的头像
+     * 去重后统一预解码，后续切换直接命中浏览器缓存。
+     */
+    function preloadHomeAvatars() {
+        if (!isShowAvatar.value) {
+            return
+        }
+        // 当前卡片上的头像优先解码，首屏更早出图；其余人员头像随后补齐
+        const priorityAvatars: string[] = []
+        const restAvatars: string[] = []
+        tableData.value.forEach((person: any) => {
+            if (person?.avatar) {
+                priorityAvatars.push(person.avatar)
+            }
+        })
+        allPersonList.value.forEach((person: any) => {
+            if (person?.avatar) {
+                restAvatars.push(person.avatar)
+            }
+        })
+        // 不阻塞渲染，后台并发预热
+        void preloadAvatars(restAvatars, 8, priorityAvatars)
+    }
+    /**
      * @description: 设置默认人员列表
      */
     function setDefaultPersonList() {
@@ -996,6 +1026,9 @@ export function useViewModel() {
                 initThreeJs()
                 animation()
                 containerRef.value!.style.color = `${textColor}`
+                // 头像预热：把当前卡片 / 全部人员用到的头像先去重解码一次，
+                // 之后 randomBallData 随机切换时直接命中内存，不再每 200ms 重复走加载流程
+                preloadHomeAvatars()
                 randomBallData()
                 window.addEventListener('keydown', listenKeyboard)
                 isInitialDone.value = true

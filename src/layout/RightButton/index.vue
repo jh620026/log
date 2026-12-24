@@ -28,16 +28,19 @@ const mobileUrl = shallowRef<string>('')
 const qrCodeImg = useQRCode(mobileUrl)
 const visible = ref(true)
 
+// 路由前缀与 vite.config.ts 的 base 保持一致（默认 /log-lottery，可用 VITE_BASE 覆盖）
+const ROUTE_BASE = (import.meta.env.BASE_URL || '/log-lottery/').replace(/\/+$/, '') || '/log-lottery'
+
 function enterConfig() {
-    router.push('/log-lottery/config')
+    router.push(`${ROUTE_BASE}/config`)
 }
 function enterHome() {
-    router.push('/log-lottery')
+    router.push(ROUTE_BASE)
 }
 async function openMobileQrCode() {
     const originUrl = getOriginUrl()
     const userSignature = await getUniqueSignature()
-    mobileUrl.value = `${originUrl}/log-lottery/mobile?userSignature=${userSignature}`
+    mobileUrl.value = `${originUrl}${ROUTE_BASE}/mobile?userSignature=${userSignature}`
     customDialogRef.value.showDialog()
 }
 function handleSubmit() {

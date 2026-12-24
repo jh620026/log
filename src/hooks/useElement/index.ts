@@ -1,5 +1,27 @@
 import type { IPersonConfig } from '@/types/storeType'
+import { applyAvatarLoadingHint, assignAvatarSrc } from '@/utils/avatarLoader'
 import { rgba } from '@/utils/color'
+
+/**
+ * 只在值变化时才写入 style，避免每 200ms 的随机刷新触发无意义的样式重算。
+ */
+function setStyleIfChanged(el: HTMLElement, prop: 'width' | 'height' | 'border' | 'boxShadow' | 'backgroundColor', value: string) {
+    if (el.style[prop] !== value) {
+        el.style[prop] = value
+    }
+}
+
+function setTextIfChanged(el: Element | null | undefined, value: string) {
+    if (el && el.textContent !== value) {
+        el.textContent = value
+    }
+}
+
+function setFontSizeIfChanged(el: HTMLElement | undefined, value: string) {
+    if (el && el.style.fontSize !== value) {
+        el.style.fontSize = value
+    }
+}
 
 interface IUseElementStyle {
     element: any
@@ -19,64 +41,99 @@ interface IUseElementStyle {
 }
 export function useElementStyle(props: IUseElementStyle) {
     const { element, person, index, patternList, patternColor, cardColor, cardSize, scale, textSize, mod, type, photoWall } = props
+    const children = Array.from(element.children) as HTMLElement[]
+
     if (photoWall) {
         const isWinner = mod === 'lucky'
-        element.dataset.photoWall = isWinner ? 'winner' : '1'
-        element.className = isWinner ? 'lucky-element-card lucky-photo-card' : 'element-card photo-wall-card'
-        element.style.setProperty('--halo-core', rgba(cardColor, 0.95))
-        element.style.setProperty('--halo-mid', rgba(cardColor, 0.55))
-        element.style.setProperty('--halo-soft', rgba(cardColor, 0.25))
-        element.style.width = `${cardSize.width * scale}px`
-        element.style.height = `${cardSize.height * scale}px`
+        const nextClass = isWinner ? 'lucky-element-card lucky-photo-card' : 'element-card photo-wall-card'
+        if (element.className !== nextClass) {
+            element.className = nextClass
+        }
+        // 光环颜色用 CSS 变量承载，只在颜色变化时写入
+        const haloCore = rgba(cardColor, 0.95)
+        const haloMid = rgba(cardColor, 0.55)
+        const haloSoft = rgba(cardColor, 0.25)
+        if (element.style.getPropertyValue('--halo-core') !== haloCore) {
+            element.style.setProperty('--halo-core', haloCore)
+        }
+        if (element.style.getPropertyValue('--halo-mid') !== haloMid) {
+            element.style.setProperty('--halo-mid', haloMid)
+        }
+        if (element.style.getPropertyValue('--halo-soft') !== haloSoft) {
+            element.style.setProperty('--halo-soft', haloSoft)
+        }
+        const nextDataset = isWinner ? 'winner' : '1'
+        if (element.dataset.photoWall !== nextDataset) {
+            element.dataset.photoWall = nextDataset
+        }
+        setStyleIfChanged(element, 'width', `${cardSize.width * scale}px`)
+        setStyleIfChanged(element, 'height', `${cardSize.height * scale}px`)
         // 保持矩形卡片与随机明暗/图案效果
         if (patternList.includes(index + 1) && mod === 'default') {
-            element.style.backgroundColor = rgba(patternColor, Math.random() * 0.2 + 0.8)
+            setStyleIfChanged(element, 'backgroundColor', rgba(patternColor, Math.random() * 0.2 + 0.8))
         }
         else if (isWinner) {
-            element.style.backgroundColor = rgba(cardColor, 0.8)
+            setStyleIfChanged(element, 'backgroundColor', rgba(cardColor, 0.8))
         }
         else {
-            element.style.backgroundColor = rgba(cardColor, Math.random() * 0.5 + 0.25)
+            setStyleIfChanged(element, 'backgroundColor', rgba(cardColor, Math.random() * 0.5 + 0.25))
         }
-        element.style.border = `1px solid ${rgba(cardColor, 0.25)}`
-        element.style.boxShadow = `0 0 12px ${rgba(cardColor, 0.5)}`
+        setStyleIfChanged(element, 'border', `1px solid ${rgba(cardColor, 0.25)}`)
+        setStyleIfChanged(element, 'boxShadow', `0 0 12px ${rgba(cardColor, 0.5)}`)
         // 照片墙隐藏姓名/编号/部门；中奖公布在照片下方显示中奖者名字
-        element.children[0].style.display = 'none'
-        element.children[2].style.display = 'none'
+        if (children[0] && children[0].style.display !== 'none') {
+            children[0].style.display = 'none'
+        }
+        if (children[2] && children[2].style.display !== 'none') {
+            children[2].style.display = 'none'
+        }
         if (isWinner) {
-            element.children[1].className = 'card-name card-avatar-name'
-            element.children[1].style.display = 'block'
-            element.children[1].style.fontSize = `${textSize * scale}px`
-            element.children[1].style.lineHeight = `${textSize * scale * 1.4}px`
-            element.children[1].style.textShadow = `0 0 12px ${rgba(cardColor, 0.95)}`
-            if (person?.name) {
-                element.children[1].textContent = person.name
+            const nameEl = children[1] as HTMLElement
+            if (nameEl) {
+                if (nameEl.className !== 'card-name card-avatar-name') {
+                    nameEl.className = 'card-name card-avatar-name'
+                }
+                if (nameEl.style.display !== 'block') {
+                    nameEl.style.display = 'block'
+                }
+                setFontSizeIfChanged(nameEl, `${textSize * scale}px`)
+                const lineHeight = `${textSize * scale * 1.4}px`
+                if (nameEl.style.lineHeight !== lineHeight) {
+                    nameEl.style.lineHeight = lineHeight
+                }
+                const textShadow = `0 0 12px ${rgba(cardColor, 0.95)}`
+                if (nameEl.style.textShadow !== textShadow) {
+                    nameEl.style.textShadow = textShadow
+                }
+                if (person?.name) {
+                    setTextIfChanged(nameEl, person.name)
+                }
             }
         }
-        else {
-            element.children[1].style.display = 'none'
+        else if (children[1] && children[1].style.display !== 'none') {
+            children[1].style.display = 'none'
         }
         return element
     }
-    delete element.dataset.photoWall
+    if (element.dataset.photoWall) {
+        delete element.dataset.photoWall
+    }
     if (patternList.includes(index + 1) && mod === 'default') {
-        element.style.backgroundColor = rgba(patternColor, Math.random() * 0.2 + 0.8)
+        setStyleIfChanged(element, 'backgroundColor', rgba(patternColor, Math.random() * 0.2 + 0.8))
     }
     else if (mod === 'sphere' || mod === 'default') {
-        element.style.backgroundColor = rgba(cardColor, Math.random() * 0.5 + 0.25)
+        setStyleIfChanged(element, 'backgroundColor', rgba(cardColor, Math.random() * 0.5 + 0.25))
     }
     else if (mod === 'lucky') {
-        element.style.backgroundColor = rgba(cardColor, 0.8)
+        setStyleIfChanged(element, 'backgroundColor', rgba(cardColor, 0.8))
     }
-    element.style.border = `1px solid ${rgba(cardColor, 0.25)}`
-    element.style.boxShadow = `0 0 12px ${rgba(cardColor, 0.5)}`
-    element.style.width = `${cardSize.width * scale}px`
-    element.style.height = `${cardSize.height * scale}px`
-    if (mod === 'lucky') {
-        element.className = 'lucky-element-card'
-    }
-    else {
-        element.className = 'element-card'
+    setStyleIfChanged(element, 'border', `1px solid ${rgba(cardColor, 0.25)}`)
+    setStyleIfChanged(element, 'boxShadow', `0 0 12px ${rgba(cardColor, 0.5)}`)
+    setStyleIfChanged(element, 'width', `${cardSize.width * scale}px`)
+    setStyleIfChanged(element, 'height', `${cardSize.height * scale}px`)
+    const nextClass = mod === 'lucky' ? 'lucky-element-card' : 'element-card'
+    if (element.className !== nextClass) {
+        element.className = nextClass
     }
     if (type === 'add') {
         element.addEventListener('mouseenter', (ev: MouseEvent) => {
@@ -90,25 +147,56 @@ export function useElementStyle(props: IUseElementStyle) {
             target.style.boxShadow = `0 0 12px ${rgba(cardColor, 0.5)}`
         })
     }
-    element.children[0].style.fontSize = `${textSize * scale * 0.5}px`
-    if (person.uid) {
-        element.children[0].textContent = person.uid
+    if (children[0]) {
+        setFontSizeIfChanged(children[0] as HTMLElement, `${textSize * scale * 0.5}px`)
+        if (person.uid) {
+            setTextIfChanged(children[0], person.uid)
+        }
     }
 
-    element.children[1].style.fontSize = `${textSize * scale}px`
-    element.children[1].style.lineHeight = `${textSize * scale * 3}px`
-    element.children[1].style.textShadow = `0 0 12px ${rgba(cardColor, 0.95)}`
-    if (person.name) {
-        element.children[1].textContent = person.name
+    if (children[1]) {
+        const nameEl = children[1] as HTMLElement
+        setFontSizeIfChanged(nameEl, `${textSize * scale}px`)
+        const lineHeight = `${textSize * scale * 3}px`
+        if (nameEl.style.lineHeight !== lineHeight) {
+            nameEl.style.lineHeight = lineHeight
+        }
+        const textShadow = `0 0 12px ${rgba(cardColor, 0.95)}`
+        if (nameEl.style.textShadow !== textShadow) {
+            nameEl.style.textShadow = textShadow
+        }
+        if (person.name) {
+            setTextIfChanged(nameEl, person.name)
+        }
     }
 
-    element.children[2].style.fontSize = `${textSize * scale * 0.5}px`
-    // 设置部门和身份的默认值
-    element.children[2].innerHTML = ''
-    if (person.department || person.identity) {
-        element.children[2].innerHTML = `${person.department ? person.department : ''}<br/>${person.identity ? person.identity : ''}`
+    if (children[2]) {
+        const detailEl = children[2] as HTMLElement
+        setFontSizeIfChanged(detailEl, `${textSize * scale * 0.5}px`)
+        // 设置部门和身份的默认值（只有内容变化时才写 innerHTML，避免重复解析）
+        const detailHtml = (person.department || person.identity)
+            ? `${person.department ? person.department : ''}<br/>${person.identity ? person.identity : ''}`
+            : ''
+        if (detailEl.dataset.detailHtml !== detailHtml) {
+            detailEl.dataset.detailHtml = detailHtml
+            detailEl.innerHTML = detailHtml
+        }
     }
-    element.children[3].src = person.avatar
+
+    // 头像：只有地址真正变化时才写 src，避免每 200ms 的随机刷新反复重新解码图片
+    const avatarEl = children[3] as HTMLImageElement | undefined
+    if (avatarEl) {
+        applyAvatarLoadingHint(avatarEl)
+        const avatarSrc = person?.avatar
+        if (avatarSrc) {
+            assignAvatarSrc(avatarEl, avatarSrc)
+        }
+        else if (!avatarEl.getAttribute('src')) {
+            // 占位数据没有头像时，首次写入一个空值，保证后续有真实数据时能正常覆盖
+            avatarEl.setAttribute('src', '')
+        }
+        // 已有 src 且本次没有新头像（随机刷新占位对象）时保持原图，避免闪烁
+    }
     return element
 }
 interface CardRule {

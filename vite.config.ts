@@ -22,8 +22,13 @@ const process = require('node:process')
 export default defineConfig(({ mode }) => {
     const env = loadEnv(mode, __dirname)
     const chunkName = mode === 'prebuild' ? '[name]' : 'chunk'
+    // GitHub Pages 项目站点部署在 /<repo>/ 子路径下：
+    // 默认仍沿用 /log-lottery/，部署到 jh620026/log 这类仓库时可用 VITE_BASE 覆盖为 /log/
+    const base = (mode === 'file' || process.env.TAURI_ENV_PLATFORM)
+        ? './'
+        : (env.VITE_BASE || '/log-lottery/')
     return {
-        base: (mode === 'file' || process.env.TAURI_ENV_PLATFORM) ? './' : '/log-lottery/',
+        base,
         plugins: [
             vue(),
             tailwindcss(),

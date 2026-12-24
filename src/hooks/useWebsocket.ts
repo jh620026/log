@@ -12,7 +12,9 @@ export function useWebsocket() {
     async function registerSW() {
         if ('serviceWorker' in navigator) {
             try {
-                registration.value = await navigator.serviceWorker.register('/log-lottery/sw.js')
+                // 与 vite.config.ts 的 base 保持一致，避免子路径部署时 404
+                const base = (import.meta.env.BASE_URL || '/log-lottery/').replace(/\/+$/, '') || '/log-lottery'
+                registration.value = await navigator.serviceWorker.register(`${base}/sw.js`)
                 console.log('Service Worker 注册成功:', registration)
                 listenSWMessage()
             }

@@ -28,7 +28,8 @@ async function getFinger() {
 async function setMobileUrl() {
     const originUrl = getOriginUrl()
     const userSignature = await getFinger()
-    mobileUrl.value = `${originUrl}/log-lottery/mobile?userSignature=${userSignature}`
+    const base = (import.meta.env.BASE_URL || '/log-lottery/').replace(/\/+$/, '') || '/log-lottery'
+    mobileUrl.value = `${originUrl}${base}/mobile?userSignature=${userSignature}`
 }
 onMounted(() => {
     getFinger()
