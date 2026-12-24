@@ -22,21 +22,6 @@ log-lottery是一个可配置可定制化的抽奖应用，炫酷3D球体，可�
 
 > 不支持内定功能
 
-## 要求
-
-使用PC端最新版Chrome或Edge浏览器。
-
-访问地址：
-
-<https://lottery.to2026.xyz/log-lottery>
-
-or
-
-<https://log1997.github.io/log-lottery/>
-
-开发仓促，若以上网站内容存在bug还请宽容。
-如果想要访问2025年12月31日前的版本，请前往：<https://to2026.xyz/log-lottery>
-
 ## TODO
 
 - [x] 🕍 炫酷3D球体，年会抽奖必备，开箱即用
