@@ -113,9 +113,29 @@
     }
 }
 
-/* 照片墙：矩形照片 + 绑定设置颜色的呼吸光环，不显示姓名 */
+/*
+ * 头像淡入：照片加载完成前先隐藏（露出卡片底色作为占位），load 之后淡入，
+ * 避免 119 张照片「突兀弹出 / 半张半张闪」。class 由 avatarLoader 的
+ * bindAvatarReveal / assignAvatarSrc 维护，同一元素只绑定一次事件。
+ */
+.card-avatar {
+    opacity: 1;
+    transition: opacity 200ms ease-out;
+
+    &.avatar-pending {
+        opacity: 0;
+    }
+}
+
+/*
+ * 照片墙：矩形照片 + 绑定设置颜色的呼吸光环，不显示姓名。
+ * 性能约束（119 张卡片同时渲染）：动画关键帧只允许改变 opacity / transform，
+ * 这些属性由合成器处理；box-shadow、filter 全程固定，不参与逐帧重绘。
+ */
 .photo-wall-card {
     overflow: visible !important;
+    /* 头像加载完成前的占位底色（照片墙非中奖态不再每 200ms 写内联背景色） */
+    background-color: rgba(255, 255, 255, 0.06);
 
     .card-id,
     .card-name,
@@ -132,15 +152,15 @@
         transform: translate(-50%, -50%);
         width: 100% !important;
         height: 100% !important;
-        border-radius: 0;
+        border-radius: 6px;
         border: 2px solid rgba(255, 255, 255, 0.92);
         object-fit: cover;
         z-index: 2;
+        /* 固定阴影：不再做 box-shadow 关键帧动画 */
         box-shadow:
             0 0 0 2px var(--halo-core),
             0 0 18px 4px var(--halo-mid),
             0 0 40px 12px var(--halo-soft);
-        animation: photo-wall-glow 3s ease-in-out infinite;
     }
 
     &::before {
@@ -152,12 +172,15 @@
         height: calc(100% + 14px);
         transform: translate(-50%, -50%);
         border: 2px solid var(--halo-core);
-        border-radius: 4px;
+        border-radius: 13px;
         background-color: transparent !important;
         box-shadow:
             0 0 16px 4px var(--halo-mid),
             inset 0 0 14px var(--halo-soft);
+        opacity: 0.65;
+        /* 光环呼吸只改 opacity，阴影保持固定 */
         animation: photo-wall-ring 3s ease-in-out infinite;
+        animation-delay: var(--halo-delay, 0s);
         pointer-events: none;
         z-index: 1;
     }
@@ -170,9 +193,11 @@
         width: calc(100% + 44px);
         height: calc(100% + 44px);
         transform: translate(-50%, -50%);
-        background: radial-gradient(ellipse at center, var(--halo-mid) 0%, var(--halo-soft) 48%, transparent 74%);
-        filter: blur(8px);
+        /* 去掉 filter: blur()，径向渐变本身足够柔和，省掉 119 份模糊滤镜的逐帧成本 */
+        background: radial-gradient(ellipse at center, var(--halo-mid) 0%, var(--halo-soft) 42%, transparent 72%);
+        opacity: 0.55;
         animation: photo-wall-aura 3s ease-in-out infinite;
+        animation-delay: var(--halo-delay, 0s);
         pointer-events: none;
         z-index: 0;
     }
@@ -196,7 +221,7 @@
         transform: none !important;
         width: 100% !important;
         height: calc(100% - 46px) !important;
-        border-radius: 0;
+        border-radius: 6px;
         border: 2px solid rgba(255, 255, 255, 0.92);
         object-fit: cover;
         z-index: 2;
@@ -204,7 +229,6 @@
             0 0 0 2px var(--halo-core),
             0 0 18px 4px var(--halo-mid),
             0 0 40px 12px var(--halo-soft);
-        animation: photo-wall-glow 3s ease-in-out infinite;
     }
 
     .card-avatar-name {
@@ -230,11 +254,13 @@
         width: 100%;
         height: calc(100% - 46px);
         border: 2px solid var(--halo-core);
-        border-radius: 4px;
+        border-radius: 6px;
         box-shadow:
             0 0 16px 4px var(--halo-mid),
             inset 0 0 14px var(--halo-soft);
+        opacity: 0.65;
         animation: photo-wall-ring 3s ease-in-out infinite;
+        animation-delay: var(--halo-delay, 0s);
         pointer-events: none;
         z-index: 1;
     }
@@ -246,58 +272,54 @@
         left: 0;
         width: 100%;
         height: calc(100% - 46px);
-        background: radial-gradient(ellipse at center, var(--halo-mid) 0%, var(--halo-soft) 48%, transparent 74%);
-        filter: blur(8px);
-        animation: photo-wall-aura 3s ease-in-out infinite;
+        background: radial-gradient(ellipse at center, var(--halo-mid) 0%, var(--halo-soft) 42%, transparent 72%);
+        opacity: 0.55;
+        /* 中奖卡片不居中定位，用不带 translate 的关键帧避免与定位 transform 冲突 */
+        animation: lucky-photo-aura 3s ease-in-out infinite;
+        animation-delay: var(--halo-delay, 0s);
         pointer-events: none;
         z-index: 0;
     }
 }
 
-@keyframes photo-wall-glow {
-
-    0%,
-    100% {
-        box-shadow:
-            0 0 0 2px var(--halo-core),
-            0 0 16px 4px var(--halo-mid),
-            0 0 34px 10px var(--halo-soft);
-    }
-
-    50% {
-        box-shadow:
-            0 0 0 3px var(--halo-core),
-            0 0 26px 8px var(--halo-mid),
-            0 0 56px 18px var(--halo-soft);
-    }
-}
-
+/* 光环呼吸：仅 opacity 变化（合成层属性） */
 @keyframes photo-wall-ring {
 
     0%,
     100% {
-        opacity: 0.75;
-        box-shadow:
-            0 0 14px 3px var(--halo-mid),
-            inset 0 0 10px var(--halo-soft);
+        opacity: 0.62;
     }
 
     50% {
         opacity: 1;
-        box-shadow:
-            0 0 26px 8px var(--halo-core),
-            inset 0 0 18px var(--halo-mid);
     }
 }
 
+/* 光晕呼吸：opacity + 轻微缩放，均不触发重绘 */
 @keyframes photo-wall-aura {
 
     0%,
     100% {
-        opacity: 0.55;
+        opacity: 0.5;
+        transform: translate(-50%, -50%) scale(0.96);
     }
 
     50% {
-        opacity: 0.95;
+        opacity: 0.92;
+        transform: translate(-50%, -50%) scale(1.04);
+    }
+}
+
+@keyframes lucky-photo-aura {
+
+    0%,
+    100% {
+        opacity: 0.5;
+        transform: scale(0.96);
+    }
+
+    50% {
+        opacity: 0.92;
+        transform: scale(1.04);
     }
 }

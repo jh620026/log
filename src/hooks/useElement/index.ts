@@ -1,13 +1,70 @@
 import type { IPersonConfig } from '@/types/storeType'
-import { applyAvatarLoadingHint, assignAvatarSrc } from '@/utils/avatarLoader'
+import { applyAvatarLoadingHint, assignAvatarSrc, bindAvatarReveal } from '@/utils/avatarLoader'
 import { rgba } from '@/utils/color'
 
 /**
+ * 去掉空白后比较样式值。
+ * 浏览器会把 rgba(0,255,136,0.8) 序列化成 "rgba(0, 255, 136, 0.8)"（逗号后带空格），
+ * 直接和原始字符串比会永远不相等，导致「变化才写」的优化在真实浏览器里失效。
+ */
+function normalizeStyleValue(value: string) {
+    return value.replace(/\s+/g, '')
+}
+
+/**
+ * 每个元素「上次写入的原始样式值」缓存。
+ * 只靠读回 el.style[prop] 比较是不可靠的：Chrome 会把
+ *   box-shadow: 0 0 12px rgba(0,255,136,0.5)
+ * 序列化成
+ *   rgba(0, 0, 0, 0.5) 0px 0px 12px 0px
+ * （颜色前置、补齐 0px 单位），顺序和单位都对不上，归一化也救不回来，
+ * 结果就是每 200ms 仍然重写一次 boxShadow 并触发重绘。
+ * 所以这里记住自己上次写进去的原始字符串：相同就直接跳过，不同才写并更新缓存。
+ */
+const lastWrittenStyles = new WeakMap<HTMLElement, Record<string, string>>()
+
+function getStyleCache(el: HTMLElement): Record<string, string> {
+    let cache = lastWrittenStyles.get(el)
+    if (!cache) {
+        cache = {}
+        lastWrittenStyles.set(el, cache)
+    }
+    return cache
+}
+
+/**
  * 只在值变化时才写入 style，避免每 200ms 的随机刷新触发无意义的样式重算。
+ * 注意：任何直接改内联样式的路径（例如 hover 监听）都必须走这个 helper，
+ * 否则缓存会和真实内联样式脱节，出现「样式回不去」的问题。
  */
 function setStyleIfChanged(el: HTMLElement, prop: 'width' | 'height' | 'border' | 'boxShadow' | 'backgroundColor', value: string) {
-    if (el.style[prop] !== value) {
-        el.style[prop] = value
+    const cache = getStyleCache(el)
+    const last = cache[prop]
+    if (last === value) {
+        return
+    }
+    if (last === undefined) {
+        // 首次写入：元素上可能已有外部写入的内联值，再做一次归一化比较兜底
+        const current = el.style[prop]
+        if (current === value || normalizeStyleValue(current) === normalizeStyleValue(value)) {
+            cache[prop] = value
+            return
+        }
+    }
+    cache[prop] = value
+    el.style[prop] = value
+}
+
+/**
+ * 移除内联背景色并同步清掉缓存（缓存不清会误以为「已经写过」而跳过后续写入）。
+ */
+function clearBackgroundColor(el: HTMLElement) {
+    const cache = lastWrittenStyles.get(el)
+    if (cache) {
+        delete cache.backgroundColor
+    }
+    if (el.style.backgroundColor) {
+        el.style.removeProperty('background-color')
     }
 }
 
@@ -66,17 +123,26 @@ export function useElementStyle(props: IUseElementStyle) {
         if (element.dataset.photoWall !== nextDataset) {
             element.dataset.photoWall = nextDataset
         }
+        // 呼吸光环错峰：按卡片序号给一个固定的负延迟，119 张卡片不再整齐划一地闪
+        const delayOffset = (index % 12) * 0.25
+        const haloDelay = delayOffset === 0 ? '0s' : `-${delayOffset}s`
+        if (element.style.getPropertyValue('--halo-delay') !== haloDelay) {
+            element.style.setProperty('--halo-delay', haloDelay)
+        }
         setStyleIfChanged(element, 'width', `${cardSize.width * scale}px`)
         setStyleIfChanged(element, 'height', `${cardSize.height * scale}px`)
-        // 保持矩形卡片与随机明暗/图案效果
-        if (patternList.includes(index + 1) && mod === 'default') {
-            setStyleIfChanged(element, 'backgroundColor', rgba(patternColor, Math.random() * 0.2 + 0.8))
-        }
-        else if (isWinner) {
+        /*
+         * 背景色：照片墙下头像铺满整张卡片，背景色根本看不见，
+         * 所以非中奖态不再每 200ms 用 Math.random() 重算（随机值几乎必然变化，
+         * setStyleIfChanged 拦不住，等于每次刷新都触发一次样式重算）。
+         * 这里只清掉上一次（中奖态 / 图案态）残留的内联背景，让 CSS 占位底色生效。
+         * 中奖态保留背景色：中奖卡片底部 46px 显示名字，需要底色衬托。
+         */
+        if (isWinner) {
             setStyleIfChanged(element, 'backgroundColor', rgba(cardColor, 0.8))
         }
         else {
-            setStyleIfChanged(element, 'backgroundColor', rgba(cardColor, Math.random() * 0.5 + 0.25))
+            clearBackgroundColor(element)
         }
         setStyleIfChanged(element, 'border', `1px solid ${rgba(cardColor, 0.25)}`)
         setStyleIfChanged(element, 'boxShadow', `0 0 12px ${rgba(cardColor, 0.5)}`)
@@ -113,6 +179,29 @@ export function useElementStyle(props: IUseElementStyle) {
         else if (children[1] && children[1].style.display !== 'none') {
             children[1].style.display = 'none'
         }
+        /*
+         * 头像：照片墙常态下每张卡片固定展示自己那张照片，只有中奖态才换成中奖者本人照片。
+         * 这里用 element.dataset.ownAvatar（建卡时记下的「这张卡自己的头像」）来还原：
+         * 不能用 person.avatar —— randomBallData 传进来的是随机人员，会让整面墙每 200ms 乱闪。
+         * 中奖后按 ESC 回照片墙 / 下一次随机刷新时，中奖卡片就能恢复成自己那张。
+         * 淡入监听只绑定一次，src 未变化时不会重新赋值。
+         */
+        const photoAvatarEl = children[3] as HTMLImageElement | undefined
+        if (photoAvatarEl) {
+            applyAvatarLoadingHint(photoAvatarEl)
+            bindAvatarReveal(photoAvatarEl)
+            if (isWinner) {
+                if (person?.avatar) {
+                    assignAvatarSrc(photoAvatarEl, person.avatar)
+                }
+            }
+            else {
+                const ownAvatar = element.dataset.ownAvatar
+                if (ownAvatar) {
+                    assignAvatarSrc(photoAvatarEl, ownAvatar)
+                }
+            }
+        }
         return element
     }
     if (element.dataset.photoWall) {
@@ -136,15 +225,16 @@ export function useElementStyle(props: IUseElementStyle) {
         element.className = nextClass
     }
     if (type === 'add') {
+        // hover 直接改内联样式，必须同样走 setStyleIfChanged，保证「上次写入值」缓存不失真
         element.addEventListener('mouseenter', (ev: MouseEvent) => {
             const target = ev.target as HTMLElement
-            target.style.border = `1px solid ${rgba(cardColor, 0.75)}`
-            target.style.boxShadow = `0 0 12px ${rgba(cardColor, 0.75)}`
+            setStyleIfChanged(target, 'border', `1px solid ${rgba(cardColor, 0.75)}`)
+            setStyleIfChanged(target, 'boxShadow', `0 0 12px ${rgba(cardColor, 0.75)}`)
         })
         element.addEventListener('mouseleave', (ev: MouseEvent) => {
             const target = ev.target as HTMLElement
-            target.style.border = `1px solid ${rgba(cardColor, 0.25)}`
-            target.style.boxShadow = `0 0 12px ${rgba(cardColor, 0.5)}`
+            setStyleIfChanged(target, 'border', `1px solid ${rgba(cardColor, 0.25)}`)
+            setStyleIfChanged(target, 'boxShadow', `0 0 12px ${rgba(cardColor, 0.5)}`)
         })
     }
     if (children[0]) {
@@ -187,6 +277,7 @@ export function useElementStyle(props: IUseElementStyle) {
     const avatarEl = children[3] as HTMLImageElement | undefined
     if (avatarEl) {
         applyAvatarLoadingHint(avatarEl)
+        bindAvatarReveal(avatarEl)
         const avatarSrc = person?.avatar
         if (avatarSrc) {
             assignAvatarSrc(avatarEl, avatarSrc)

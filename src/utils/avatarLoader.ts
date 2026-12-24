@@ -9,7 +9,8 @@
  * 本模块用「一次性预解码 + 去重引用 + 只在变化时写入」来解决：
  *   - 同一 URL 只解码一次，预热完成后各卡片直接命中内存；
  *   - 给 <img> 加 decoding="async"，避免长任务阻塞首屏；
- *   - 头像地址未变化时不重新赋值，杜绝闪烁与重复解码。
+ *   - 头像地址未变化时不重新赋值，杜绝闪烁与重复解码；
+ *   - 头像未加载完成时先占位、load 之后淡入，避免照片突兀弹出。
  */
 
 /** 头像解码完成队列上限，防止弱网下堆叠过多挂起任务 */
@@ -18,11 +19,25 @@ const MAX_MEMORY_CACHE = 500
 /** 单张头像预解码的兜底超时（ms），避免异常环境挂起业务 */
 const AVATAR_PRELOAD_TIMEOUT = 5000
 
+/** 头像尚未加载完成时挂在 <img> 上的占位 class（样式里做 opacity 淡入） */
+export const AVATAR_PENDING_CLASS = 'avatar-pending'
+
 /** 已进入解码队列的头像地址，避免重复请求 */
 const pendingAvatars = new Set<string>()
 
 /** 已完成解码的头像地址（浏览器解码缓存） */
 const decodedAvatars = new Set<string>()
+
+/** 已打过加载标记的 <img>：useElementStyle 每 200ms 都会摸一次同一批元素，避免重复写属性 */
+let hintedAvatars = new WeakSet<HTMLImageElement>()
+
+/** 已绑定淡入监听的 <img>：保证 load / error 只绑定一次 */
+let revealAvatars = new WeakSet<HTMLImageElement>()
+
+/** 判断是否为图片元素（非头像模式下卡片第 4 个子节点是占位 div） */
+function isImageElement(el: unknown): el is HTMLImageElement {
+    return typeof HTMLImageElement !== 'undefined' && el instanceof HTMLImageElement
+}
 
 /**
  * 判断头像是否值得预加载。
@@ -129,24 +144,52 @@ export async function preloadAvatars(
 }
 
 /**
- * 给头像 <img> 打上非阻塞加载标记，减少首屏解码造成的掉帧。
+ * 给头像 <img> 打上加载标记，减少首屏解码造成的掉帧。
+ *
+ * 关于 loading 策略：CSS3D 场景用 transform 做布局，卡片会「飞」进视口，
+ * 浏览器的懒加载判定基于可见性且不会随 transform 动画及时重新判定，
+ * 一旦保持 loading="lazy"，卡片就会在球/照片墙里长时间不出图。
+ * 因此这里统一用 eager，节奏控制交给 preloadAvatars（并发 8 + 优先队列）：
+ * 真实请求数量只等于「去重后的人数」，不会因为 119 张卡片而翻倍。
  */
 export function applyAvatarLoadingHint(img: HTMLImageElement | null | undefined): void {
-    if (!img) {
+    if (!isImageElement(img) || hintedAvatars.has(img)) {
         return
     }
+    hintedAvatars.add(img)
     img.decoding = 'async'
-    img.loading = 'lazy'
+    img.loading = 'eager'
     img.draggable = false
+}
+
+/**
+ * 绑定头像淡入：加载完成前挂上占位 class，load / error 后移除，配合 CSS transition 淡入。
+ * 同一元素只会绑定一次监听（useElementStyle 每 200ms 会反复操作同一批 <img>）。
+ */
+export function bindAvatarReveal(img: HTMLImageElement | null | undefined): void {
+    if (!isImageElement(img) || revealAvatars.has(img)) {
+        return
+    }
+    revealAvatars.add(img)
+    const reveal = () => {
+        img.classList.remove(AVATAR_PENDING_CLASS)
+    }
+    // 已经可用（内存缓存命中 / 无需加载）时直接展示，避免无意义地闪一下
+    if (!img.complete || img.naturalWidth === 0) {
+        img.classList.add(AVATAR_PENDING_CLASS)
+    }
+    img.addEventListener('load', reveal)
+    img.addEventListener('error', reveal)
 }
 
 /**
  * 只在头像地址真正发生变化时才写入 src。
  * 这是消除「每 200ms 图片闪烁、重复解码」的关键。
+ * 地址变化后重新进入占位态，等 load 事件再淡入。
  * @returns 是否发生了写入
  */
 export function assignAvatarSrc(img: HTMLImageElement | null | undefined, avatar: string | undefined | null): boolean {
-    if (!img) {
+    if (!isImageElement(img)) {
         return false
     }
     const next = avatar ?? ''
@@ -154,11 +197,16 @@ export function assignAvatarSrc(img: HTMLImageElement | null | undefined, avatar
         return false
     }
     img.setAttribute('src', next)
+    if (next && revealAvatars.has(img)) {
+        img.classList.add(AVATAR_PENDING_CLASS)
+    }
     return true
 }
 
-/** 清空解码状态（用于热更新 / 测试） */
+/** 清空解码与元素标记状态（用于热更新 / 测试） */
 export function resetAvatarCache(): void {
     pendingAvatars.clear()
     decodedAvatars.clear()
+    hintedAvatars = new WeakSet<HTMLImageElement>()
+    revealAvatars = new WeakSet<HTMLImageElement>()
 }

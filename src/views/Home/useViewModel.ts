@@ -140,15 +140,21 @@ export function useViewModel() {
             if (isShowAvatar.value) {
                 const avatar = document.createElement('img')
                 avatar.className = 'card-avatar'
-                // 首屏不阻塞：异步解码 + 懒加载，先渲染布局再填充像素
-                avatar.decoding = 'async'
-                avatar.loading = 'lazy'
-                avatar.draggable = false
+                /*
+                 * 解码 / 加载策略统一交给 avatarLoader（decoding="async" + loading="eager"）：
+                 * CSS3D 用 transform 布局，loading="lazy" 会让卡片「飞」到眼前仍然不出图；
+                 * 加载节奏改由 preloadHomeAvatars 的并发上限控制，请求量只等于去重后的人数。
+                 */
                 avatar.alt = 'avatar'
                 avatar.style.width = '140px'
                 avatar.style.height = '140px'
                 avatar.src = tableData.value[i].avatar
                 element.appendChild(avatar)
+                /*
+                 * 记下「这张卡自己的头像」：中奖态会把 <img> 换成中奖者本人的照片，
+                 * 按 ESC 回到照片墙 / 下一轮随机刷新时靠它把照片还原回来。
+                 */
+                element.dataset.ownAvatar = tableData.value[i].avatar || ''
             }
             else {
                 const avatarEmpty = document.createElement('div')
@@ -227,7 +233,8 @@ export function useViewModel() {
                                 useElementStyle({
                                     element: item.element,
                                     person: {} as any,
-                                    index: i,
+                                    // 用中奖卡片自己的下标：--halo-delay 相位、patternList 判定都依赖它
+                                    index: cardIndex,
                                     patternList: patternList.value,
                                     patternColor: patternColor.value,
                                     cardColor: cardColor.value,
@@ -985,6 +992,7 @@ export function useViewModel() {
      * @description: 预热首页头像
      * 照片墙 / 3D 球会在随机切换时反复读取头像，提前把「当前卡片 + 全部人员」的头像
      * 去重后统一预解码，后续切换直接命中浏览器缓存。
+     * 注意：必须在 initThreeJs 之前调用（异步、不阻塞），让预解码先于卡片图片请求启动。
      */
     function preloadHomeAvatars() {
         if (!isShowAvatar.value) {
@@ -1023,12 +1031,16 @@ export function useViewModel() {
             if (allPersonList.value.length > 0 || (Date.now() - startTime) >= maxWaitTime) {
                 console.log('初始化完成')
                 tableData.value = initTableData({ allPersonList: allPersonList.value, rowCount: rowCount.value })
+                /*
+                 * 头像预热要抢在 initThreeJs 之前启动：initThreeJs 里 119 张卡片的
+                 * <img src> 会在同一帧内写完，如果预解码排在后面，浏览器先按元素各自去下载 / 解码，
+                 * 首屏出图更慢。提前异步启动后，卡片请求直接命中预热中的解码队列。
+                 * 此时 tableData 已生成、isShowAvatar 已可用，preloadAvatars 内部不阻塞渲染。
+                 */
+                preloadHomeAvatars()
                 initThreeJs()
                 animation()
                 containerRef.value!.style.color = `${textColor}`
-                // 头像预热：把当前卡片 / 全部人员用到的头像先去重解码一次，
-                // 之后 randomBallData 随机切换时直接命中内存，不再每 200ms 重复走加载流程
-                preloadHomeAvatars()
                 randomBallData()
                 window.addEventListener('keydown', listenKeyboard)
                 isInitialDone.value = true

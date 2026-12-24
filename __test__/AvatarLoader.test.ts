@@ -1,6 +1,8 @@
 import {
     applyAvatarLoadingHint,
     assignAvatarSrc,
+    AVATAR_PENDING_CLASS,
+    bindAvatarReveal,
     isPreloadableAvatar,
     preloadAvatars,
     resetAvatarCache,
@@ -49,11 +51,82 @@ describe('avatarLoader', () => {
         await expect(preloadAvatars(avatars, 2)).resolves.toBeUndefined()
     }, 15000)
 
-    it('给图片打上异步解码标记', () => {
+    it('给图片打上异步解码标记，并用 eager 代替 lazy', () => {
         const img = document.createElement('img')
         applyAvatarLoadingHint(img)
         expect(img.decoding).toBe('async')
-        expect(img.loading).toBe('lazy')
+        // CSS3D 用 transform 布局，lazy 会让卡片进到眼前仍然不出图
+        expect(img.loading).toBe('eager')
         expect(img.draggable).toBe(false)
+    })
+
+    it('同一元素只打一次加载标记（重复调用不改写属性）', () => {
+        const img = document.createElement('img')
+        applyAvatarLoadingHint(img)
+        // 模拟外部把属性改掉，重复调用应直接短路，不再写回
+        img.loading = 'lazy'
+        applyAvatarLoadingHint(img)
+        expect(img.loading).toBe('lazy')
+    })
+
+    it('非图片节点不会被当成头像处理', () => {
+        const div = document.createElement('div')
+        applyAvatarLoadingHint(div as unknown as HTMLImageElement)
+        bindAvatarReveal(div as unknown as HTMLImageElement)
+        expect(div.classList.contains(AVATAR_PENDING_CLASS)).toBe(false)
+        expect(assignAvatarSrc(div as unknown as HTMLImageElement, 'https://example.com/a.png')).toBe(false)
+    })
+
+    it('头像加载完成前处于占位态，load 之后淡入', () => {
+        const img = document.createElement('img')
+        bindAvatarReveal(img)
+        expect(img.classList.contains(AVATAR_PENDING_CLASS)).toBe(true)
+
+        img.dispatchEvent(new Event('load'))
+        expect(img.classList.contains(AVATAR_PENDING_CLASS)).toBe(false)
+    })
+
+    it('加载失败同样退出占位态，不会一直空白', () => {
+        const img = document.createElement('img')
+        bindAvatarReveal(img)
+        expect(img.classList.contains(AVATAR_PENDING_CLASS)).toBe(true)
+
+        img.dispatchEvent(new Event('error'))
+        expect(img.classList.contains(AVATAR_PENDING_CLASS)).toBe(false)
+    })
+
+    it('已可用（缓存命中）的头像不进入占位态', () => {
+        const img = document.createElement('img')
+        Object.defineProperty(img, 'complete', { value: true })
+        Object.defineProperty(img, 'naturalWidth', { value: 128 })
+        bindAvatarReveal(img)
+        expect(img.classList.contains(AVATAR_PENDING_CLASS)).toBe(false)
+    })
+
+    it('重复绑定淡入监听不会重新进入占位态', () => {
+        const img = document.createElement('img')
+        bindAvatarReveal(img)
+        img.dispatchEvent(new Event('load'))
+        expect(img.classList.contains(AVATAR_PENDING_CLASS)).toBe(false)
+
+        // useElementStyle 每 200ms 都会摸到同一个 <img>，不能重复挂监听
+        bindAvatarReveal(img)
+        expect(img.classList.contains(AVATAR_PENDING_CLASS)).toBe(false)
+    })
+
+    it('src 变化后重新进入占位态，等待新图加载完成', () => {
+        const img = document.createElement('img')
+        bindAvatarReveal(img)
+        img.dispatchEvent(new Event('load'))
+
+        expect(assignAvatarSrc(img, 'https://example.com/a.png')).toBe(true)
+        expect(img.classList.contains(AVATAR_PENDING_CLASS)).toBe(true)
+
+        img.dispatchEvent(new Event('load'))
+        expect(img.classList.contains(AVATAR_PENDING_CLASS)).toBe(false)
+
+        // 地址没变时不重新写 src，也不该重新回到占位态
+        expect(assignAvatarSrc(img, 'https://example.com/a.png')).toBe(false)
+        expect(img.classList.contains(AVATAR_PENDING_CLASS)).toBe(false)
     })
 })
