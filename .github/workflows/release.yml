@@ -35,6 +35,9 @@ jobs:
 
       - name: Build for production
         run: pnpm build
+        env:
+          # GitHub Pages 项目站点地址为 /<repo>/，本仓库为 jh620026/log
+          VITE_BASE: /log/
 
       - name: Prepare directories
         run: |
