@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { onMounted, onUnmounted, ref, shallowRef } from 'vue'
 import { useToast } from 'vue-toast-notification'
 import { api_sendMsg } from '@/api/msg'
+import { ROUTE_BASE } from '@/utils/appBase'
 import { getOriginUrl, getUniqueSignature } from '@/utils/auth'
 
 const toast = useToast()
@@ -28,8 +29,7 @@ async function getFinger() {
 async function setMobileUrl() {
     const originUrl = getOriginUrl()
     const userSignature = await getFinger()
-    const base = (import.meta.env.BASE_URL || '/log-lottery/').replace(/\/+$/, '') || '/log-lottery'
-    mobileUrl.value = `${originUrl}${base}/mobile?userSignature=${userSignature}`
+    mobileUrl.value = `${originUrl}${ROUTE_BASE}/mobile?userSignature=${userSignature}`
 }
 onMounted(() => {
     getFinger()

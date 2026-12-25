@@ -8,6 +8,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import CustomDialog from '@/components/Dialog/index.vue'
 import useStore from '@/store'
+import { ROUTE_BASE } from '@/utils/appBase'
 import { getOriginUrl, getUniqueSignature } from '@/utils/auth'
 import { usePlayMusic } from './usePlayMusic'
 
@@ -29,8 +30,6 @@ const qrCodeImg = useQRCode(mobileUrl)
 const visible = ref(true)
 
 // 路由前缀与 vite.config.ts 的 base 保持一致（默认 /log-lottery，可用 VITE_BASE 覆盖）
-const ROUTE_BASE = (import.meta.env.BASE_URL || '/log-lottery/').replace(/\/+$/, '') || '/log-lottery'
-
 function enterConfig() {
     router.push(`${ROUTE_BASE}/config`)
 }

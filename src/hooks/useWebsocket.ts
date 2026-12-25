@@ -2,6 +2,7 @@ import type { IMsgType } from '@/types/msgType'
 import type { WsMsgData } from '@/types/storeType'
 import { v4 as uuidv4 } from 'uuid'
 import { onMounted, ref } from 'vue'
+import { ROUTE_BASE } from '@/utils/appBase'
 import { useTimerWorker } from './useTimerWorker'
 
 export function useWebsocket() {
@@ -13,8 +14,7 @@ export function useWebsocket() {
         if ('serviceWorker' in navigator) {
             try {
                 // 与 vite.config.ts 的 base 保持一致，避免子路径部署时 404
-                const base = (import.meta.env.BASE_URL || '/log-lottery/').replace(/\/+$/, '') || '/log-lottery'
-                registration.value = await navigator.serviceWorker.register(`${base}/sw.js`)
+                registration.value = await navigator.serviceWorker.register(`${ROUTE_BASE}/sw.js`)
                 console.log('Service Worker 注册成功:', registration)
                 listenSWMessage()
             }

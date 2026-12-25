@@ -1,14 +1,14 @@
 import { createRouter, createWebHashHistory, createWebHistory } from 'vue-router'
 import Layout from '@/layout/index.vue'
 import i18n from '@/locales/i18n'
+import { ROUTE_BASE } from '@/utils/appBase'
 import Home from '@/views/Home/index.vue'
 
 /**
- * 路由基础路径，与 vite.config.ts 中的 base 保持一致：
- *   - 默认 /log-lottery（原项目部署路径）
+ * 路由基础路径，与 vite.config.ts 中的 base 保持一致（解析逻辑见 @/utils/appBase）：
+ *   - 默认 /log-lottery（原项目部署路径，也是 Tauri / file 模式的固定路径）
  *   - 部署到 jh620026/log 这类 GitHub Pages 项目站点时，由 VITE_BASE 覆盖为 /log
  */
-const ROUTE_BASE = (import.meta.env.BASE_URL || '/log-lottery/').replace(/\/+$/, '') || '/log-lottery'
 
 export const configRoutes = {
     path: `${ROUTE_BASE}/config`,
