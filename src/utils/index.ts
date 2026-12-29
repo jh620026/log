@@ -32,6 +32,10 @@ export function addOtherInfo(personList: any[]) {
         personList[i].prizeTime = [] as string[]
         personList[i].prizeId = []
         personList[i].isWin = false
+        // 是否参与抽奖：缺省视为参与；显式传入的 false（不参与抽奖名单）必须保留
+        if (personList[i].isJoin === undefined) {
+            personList[i].isJoin = true
+        }
         personList[i].uuid = uuidv4()
     }
 

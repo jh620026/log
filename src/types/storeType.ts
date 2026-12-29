@@ -7,6 +7,11 @@ export interface IPersonConfig {
     identity: string
     avatar: string
     isWin: boolean
+    /**
+     * 是否参与抽奖：缺省（undefined）视为参与，只有显式 false 才是不参与抽奖。
+     * 兼容旧数据包 / 存量 IndexedDB 记录（这些数据没有该字段）。
+     */
+    isJoin?: boolean
     x: number
     y: number
     createTime: string

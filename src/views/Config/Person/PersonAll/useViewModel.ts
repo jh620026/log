@@ -9,12 +9,25 @@ import * as XLSX from 'xlsx'
 import { loadingKey } from '@/components/Loading'
 import i18n from '@/locales/i18n'
 import useStore from '@/store'
+import { isJoiningPerson } from '@/store/personConfig'
 import { addOtherInfo } from '@/utils'
 import { readFileBinary, readLocalFileAsArraybuffer } from '@/utils/file'
 import { tableColumns } from './columns'
 import ImportExcelWorker from './importExcel.worker?worker'
 
-type IBasePersonConfig = Pick<IPersonConfig, 'uid' | 'name' | 'department' | 'identity' | 'avatar'>
+type IBasePersonConfig = Pick<IPersonConfig, 'uid' | 'name' | 'department' | 'identity' | 'avatar'> & { isJoin?: boolean }
+
+/** 新增人员的表单初始值：默认参与抽奖 */
+function createDefaultPersonForm(): IBasePersonConfig {
+    return {
+        uid: '',
+        name: '',
+        department: '',
+        avatar: '',
+        identity: '',
+        isJoin: true,
+    }
+}
 
 export function useViewModel({ exportInputFileRef }: { exportInputFileRef: Ref<HTMLInputElement> }) {
     const { t } = useI18n()
@@ -25,16 +38,14 @@ export function useViewModel({ exportInputFileRef }: { exportInputFileRef: Ref<H
     const store = useStore()
     const personConfig = store.personConfig
     const designatedWinner = store.designatedWinner
-    const { getAllPersonList: allPersonList, getAlreadyPersonList: alreadyPersonList } = storeToRefs(personConfig)
-    const tableColumnList = tableColumns({ handleDeletePerson: delPersonItem })
+    const {
+        getAllPersonList: allPersonList,
+        getAlreadyPersonList: alreadyPersonList,
+        getJoinPersonList: joinPersonList,
+    } = storeToRefs(personConfig)
+    const tableColumnList = tableColumns({ handleDeletePerson: delPersonItem, handleToggleJoin: toggleJoin })
     const addPersonModalVisible = ref(false)
-    const singlePersonData = ref<IBasePersonConfig>({
-        uid: '',
-        name: '',
-        department: '',
-        avatar: '',
-        identity: '',
-    })
+    const singlePersonData = ref<IBasePersonConfig>(createDefaultPersonForm())
     async function getExcelTemplateContent() {
         const locale = i18n.global.locale.value
         if (locale === 'zhCn') {
@@ -152,6 +163,8 @@ export function useViewModel({ exportInputFileRef }: { exportInputFileRef: Ref<H
             else {
                 data[i].isWin = i18n.global.t('data.no')
             }
+            // 是否参与抽奖：缺省视为参与
+            data[i].isJoin = isJoiningPerson(data[i]) ? i18n.global.t('data.yes') : i18n.global.t('data.no')
             // 格式化数组为
             data[i].prizeTime = data[i].prizeTime.join(',')
             data[i].prizeName = data[i].prizeName.join(',')
@@ -160,6 +173,7 @@ export function useViewModel({ exportInputFileRef }: { exportInputFileRef: Ref<H
         dataString = dataString
             .replaceAll(/uid/g, i18n.global.t('data.number'))
             .replaceAll(/isWin/g, i18n.global.t('data.isWin'))
+            .replaceAll(/isJoin/g, i18n.global.t('data.isJoin'))
             .replaceAll(/department/g, i18n.global.t('data.department'))
             .replaceAll(/name/g, i18n.global.t('data.name'))
             .replaceAll(/identity/g, i18n.global.t('data.identity'))
@@ -211,16 +225,37 @@ export function useViewModel({ exportInputFileRef }: { exportInputFileRef: Ref<H
         }
         personConfig.deletePerson(row)
     }
+    /**
+     * 切换人员是否参与抽奖
+     * 若该人员存在待兑现的指定中奖且要移入不参与，给出失效提示（不阻断操作）
+     */
+    function toggleJoin(row: IPersonConfig) {
+        const joining = isJoiningPerson(row)
+        if (joining) {
+            const hasPending = designatedWinner.pendingList.some(item => String(item.personId) === String(row.id))
+            if (hasPending) {
+                toast.open({
+                    message: t('designated.warnJoinPending'),
+                    type: 'warning',
+                    position: 'top-right',
+                    duration: 6000,
+                })
+            }
+        }
+        personConfig.setPersonJoin(row, !joining)
+    }
     function addOnePerson(addOnePersonDrawerRef: any, event: any) {
         event.preventDefault()
         // 表单中的验证信息清除
 
         const personData = addOtherInfo([toRaw(singlePersonData.value)])
         personData[0].id = uuidv4()
+        // 是否参与抽奖：显式 false（不参与）必须保留，缺省按参与处理
+        personData[0].isJoin = singlePersonData.value.isJoin !== false
         personConfig.addOnePerson(personData)
         // singlePersonData.value = {} as IBasePersonConfig
         addOnePersonDrawerRef.closeDrawer()
-        singlePersonData.value = {} as IBasePersonConfig
+        singlePersonData.value = createDefaultPersonForm()
     }
     return {
         resetData,
@@ -229,6 +264,8 @@ export function useViewModel({ exportInputFileRef }: { exportInputFileRef: Ref<H
         exportData,
         alreadyPersonList,
         allPersonList,
+        joinPersonList,
+        toggleJoin,
         tableColumnList,
         addOnePerson,
         addPersonModalVisible,

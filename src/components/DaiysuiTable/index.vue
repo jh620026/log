@@ -26,6 +26,30 @@ const actionsColumns = computed<any[]>(() => {
 
     return columns
 })
+
+/**
+ * 解析 action 的文案：既支持静态字符串，也支持 (row) => string 的动态文案
+ */
+function resolveActionLabel(action: any, row: any) {
+    return typeof action?.label === 'function' ? action.label(row) : action?.label
+}
+
+/**
+ * 解析 action 的样式类：既支持静态字符串，也支持 (row) => string 的动态样式
+ */
+function resolveActionType(action: any, row: any) {
+    return typeof action?.type === 'function' ? action.type(row) : action?.type
+}
+
+/**
+ * 是否显示某个 action：未定义 show 时默认显示；show 可以是布尔值或 (row) => boolean
+ */
+function isActionVisible(action: any, row: any) {
+    if (action?.show === undefined) {
+        return true
+    }
+    return typeof action.show === 'function' ? Boolean(action.show(row)) : Boolean(action.show)
+}
 </script>
 
 <template>
@@ -53,12 +77,14 @@ const actionsColumns = computed<any[]>(() => {
           </td>
           <!-- action -->
           <td v-for="(column, index) in actionsColumns" :key="index" class="flex gap-2">
-            <button
-              v-for="action in column.actions" :key="action.name" class="btn btn-xs" :class="action.type"
-              @click="action.onClick(item)"
-            >
-              {{ action.label }}
-            </button>
+            <template v-for="(action, actionIndex) in column.actions" :key="action.name || actionIndex">
+              <button
+                v-if="isActionVisible(action, item)" class="btn btn-xs" :class="resolveActionType(action, item)"
+                @click="action.onClick(item)"
+              >
+                {{ resolveActionLabel(action, item) }}
+              </button>
+            </template>
           </td>
         </tr>
       </tbody>

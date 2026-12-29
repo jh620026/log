@@ -7,6 +7,8 @@ import { fileToAvatarDataUrl, isLocalAvatar } from '@/utils/avatar'
 defineProps<{
     addOnePersonDrawerRef: any
     addOnePerson: (addOnePersonDrawerRef: any, event: any) => void
+    /** 是否禁用「参与抽奖」开关（在「不参与抽奖」页添加人员时锁定为不参与） */
+    disableJoinSwitch?: boolean
 }>()
 
 const { t } = useI18n()
@@ -88,6 +90,16 @@ function clearAvatar() {
     <label class="fieldset">
       <span class="label">{{ t('table.identity') }}</span>
       <input v-model="singlePersonData.identity" type="text" class="input validator" :placeholder="t('table.identity')">
+    </label>
+    <label class="fieldset">
+      <span class="label">{{ t('data.isJoin') }}</span>
+      <div class="flex items-center gap-2">
+        <input
+          v-model="singlePersonData.isJoin" type="checkbox" class="toggle toggle-primary"
+          :disabled="disableJoinSwitch"
+        >
+        <span class="text-sm">{{ singlePersonData.isJoin !== false ? t('data.yes') : t('data.no') }}</span>
+      </div>
     </label>
     <button class="btn btn-neutral mt-4" type="submit">
       {{ t('button.confirm') }}

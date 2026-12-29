@@ -22,6 +22,7 @@ const {
     singlePersonData,
     alreadyPersonList,
     allPersonList,
+    joinPersonList,
     tableColumnList,
     downloadTemplate,
 } = useViewModel({ exportInputFileRef })
@@ -94,6 +95,9 @@ const limitType = '.xlsx,.xls'
             <span>{{ alreadyPersonList.length }}</span>
             <span>&nbsp;/&nbsp;</span>
             <span>{{ allPersonList.length }}</span>
+            <span>&nbsp;·&nbsp;</span>
+            <span>{{ t('table.joinPeopleNumber') }}:</span>
+            <span>{{ joinPersonList.length }}</span>
           </div>
         </div>
       </template>

@@ -50,6 +50,15 @@ export const configRoutes = {
                         icon: 'already',
                     },
                 },
+                {
+                    path: `${ROUTE_BASE}/config/person/notJoin`,
+                    name: 'NotJoinPerson',
+                    component: () => import('@/views/Config/Person/PersonNotJoin/index.vue'),
+                    meta: {
+                        title: i18n.global.t('sidebar.notJoinPersonList'),
+                        icon: 'already',
+                    },
+                },
                 // {
                 //     path:'other',
                 //     name:'OtherPersonConfig',

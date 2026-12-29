@@ -9,6 +9,56 @@ import { usePrizeConfig } from './prizeConfig'
 
 // 获取IPersonConfig的key组成数组
 export const personListKey = Object.keys(defaultPersonList[0])
+
+/**
+ * @description 判断该人员是否参与抽奖
+ * 兼容存量数据：`isJoin` 缺省（undefined / null）一律视为参与，只有显式 false 才是不参与。
+ * @param person 人员（或只含 isJoin 字段的对象）
+ * @returns 是否参与抽奖
+ */
+export function isJoiningPerson(person?: Pick<IPersonConfig, 'isJoin'> | null): boolean {
+    return person?.isJoin !== false
+}
+
+/**
+ * @description 过滤出参与抽奖的人员（纯函数，便于测试与复用）
+ * @param list 人员列表
+ * @returns 参与抽奖的人员列表
+ */
+export function filterJoinPersonList(list: IPersonConfig[]): IPersonConfig[] {
+    return (list || []).filter((item: IPersonConfig) => isJoiningPerson(item))
+}
+
+/**
+ * @description 过滤出不参与抽奖的人员（纯函数，便于测试与复用）
+ * @param list 人员列表
+ * @returns 不参与抽奖的人员列表
+ */
+export function filterNotJoinPersonList(list: IPersonConfig[]): IPersonConfig[] {
+    return (list || []).filter((item: IPersonConfig) => !isJoiningPerson(item))
+}
+
+/**
+ * @description 过滤出「未中奖且参与抽奖」的人员（纯函数，对应 getNotPersonList）
+ * @param list 人员列表
+ * @returns 未中奖且参与抽奖的人员列表
+ */
+export function filterNotPersonList(list: IPersonConfig[]): IPersonConfig[] {
+    return (list || []).filter((item: IPersonConfig) => item.isWin === false && isJoiningPerson(item))
+}
+
+/**
+ * @description 过滤出「参与抽奖且未获得指定奖品」的人员（纯函数，对应 getNotThisPrizePersonList）
+ * @param list 人员列表
+ * @param prizeId 当前奖品 id
+ * @returns 可参与该奖品抽取的人员列表
+ */
+export function filterNotThisPrizePersonList(list: IPersonConfig[], prizeId: string): IPersonConfig[] {
+    return (list || []).filter((item: IPersonConfig) => {
+        return isJoiningPerson(item) && !(item.prizeId || []).map(String).includes(String(prizeId))
+    })
+}
+
 export const usePersonConfig = defineStore('person', () => {
     const personDb = new IndexDb('person', ['allPersonList', 'alreadyPersonList'], 1, ['createTime'])
     // NOTE: state
@@ -28,14 +78,10 @@ export const usePersonConfig = defineStore('person', () => {
     const getPersonConfig = computed(() => personConfig.value)
     // 获取全部人员名单
     const getAllPersonList = computed(() => personConfig.value.allPersonList)
-    // 获取未获此奖的人员名单
+    // 获取未获此奖的人员名单（仅参与抽奖的人员）
     const getNotThisPrizePersonList = computed(() => {
         const currentPrize = usePrizeConfig().prizeConfig.currentPrize
-        const data = personConfig.value.allPersonList.filter((item: IPersonConfig) => {
-            return !item.prizeId.includes(currentPrize.id as string)
-        })
-
-        return data
+        return filterNotThisPrizePersonList(personConfig.value.allPersonList, String(currentPrize.id))
     })
 
     // 获取已中奖人员名单
@@ -46,10 +92,12 @@ export const usePersonConfig = defineStore('person', () => {
     })
     // 获取中奖人员详情
     const getAlreadyPersonDetail = computed(() => personConfig.value.alreadyPersonList)
-    // 获取未中奖人员名单
-    const getNotPersonList = computed(() => personConfig.value.allPersonList.filter((item: IPersonConfig) => {
-        return item.isWin === false
-    }))
+    // 获取未中奖人员名单（未中奖且参与抽奖）
+    const getNotPersonList = computed(() => filterNotPersonList(personConfig.value.allPersonList))
+    // 获取参与抽奖的人员名单
+    const getJoinPersonList = computed(() => filterJoinPersonList(personConfig.value.allPersonList))
+    // 获取不参与抽奖的人员名单
+    const getNotJoinPersonList = computed(() => filterNotJoinPersonList(personConfig.value.allPersonList))
     // NOTE: action
     // 添加全部未中奖人员
     function addNotPersonList(personList: IPersonConfig[]) {
@@ -196,6 +244,20 @@ export const usePersonConfig = defineStore('person', () => {
         }
     }
 
+    // 设置人员是否参与抽奖（true 参与 / false 不参与），并持久化到 IndexedDB
+    function setPersonJoin(person: IPersonConfig, isJoin: boolean) {
+        if (!person || person.id === undefined || person.id === null) {
+            return
+        }
+        const item = personConfig.value.allPersonList.find(p => String(p.id) === String(person.id))
+        if (!item) {
+            return
+        }
+        item.isJoin = isJoin !== false
+        item.updateTime = dayjs(new Date()).format('YYYY-MM-DD HH:mm:ss:ms')
+        personDb.updateData('allPersonList', toRaw(item))
+    }
+
     // 更新单个人员头像（本地化后写回）
     function updatePersonAvatar(id: any, avatar: string) {
         const item = personConfig.value.allPersonList.find(p => p.id === id)
@@ -217,6 +279,8 @@ export const usePersonConfig = defineStore('person', () => {
         getAlreadyPersonList,
         getAlreadyPersonDetail,
         getNotPersonList,
+        getJoinPersonList,
+        getNotJoinPersonList,
         addNotPersonList,
         addOnePerson,
         addAlreadyPersonList,
@@ -229,5 +293,6 @@ export const usePersonConfig = defineStore('person', () => {
         reset,
         replaceAllPersonList,
         updatePersonAvatar,
+        setPersonJoin,
     }
 })

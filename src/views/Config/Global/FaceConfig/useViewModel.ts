@@ -34,7 +34,11 @@ export function useViewModel() {
         getDefiniteTime: definiteTime,
         getWinMusic: isWinMusic,
     } = storeToRefs(globalConfig)
-    const { getAlreadyPersonList: alreadyPersonList, getNotPersonList: notPersonList } = storeToRefs(personConfig)
+    const {
+        getAlreadyPersonList: alreadyPersonList,
+        getNotPersonList: notPersonList,
+        getNotJoinPersonList: notJoinPersonList,
+    } = storeToRefs(personConfig)
 
     const isRowCountChange = ref(0) // 0未改变，1改变,2加载中
     const themeValue = ref(localTheme.value.name)
@@ -84,12 +88,16 @@ export function useViewModel() {
         setTimeout(() => {
             const alreadyLen = alreadyPersonList.value.length
             const notLen = notPersonList.value.length
-            if (alreadyLen <= 0 && notLen <= 0) {
+            const notJoinLen = notJoinPersonList.value.length
+            if (alreadyLen <= 0 && notLen <= 0 && notJoinLen <= 0) {
                 return
             }
-            const allPersonList = alreadyPersonList.value.concat(notPersonList.value)
+            // 不参与抽奖的人员同样要参与重排写回，否则会被 deleteAllPerson 清掉
+            const allPersonList = alreadyPersonList.value
+                .concat(notPersonList.value)
+                .concat(notJoinPersonList.value)
             const newAlreadyPersonList = allPersonList.slice(0, alreadyLen)
-            const newNotPersonList = allPersonList.slice(alreadyLen, notLen + alreadyLen)
+            const newNotPersonList = allPersonList.slice(alreadyLen, notLen + notJoinLen + alreadyLen)
             personConfig.deleteAllPerson()
             personConfig.addNotPersonList(newNotPersonList)
             personConfig.addAlreadyPersonList(newAlreadyPersonList, null)

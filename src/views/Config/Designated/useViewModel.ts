@@ -175,7 +175,8 @@ export function useViewModel() {
         selectedPrizeId.value = String(fallback.id)
     }, { immediate: true })
 
-    const allPersons = computed<IPersonConfig[]>(() => personStore.personConfig.allPersonList)
+    // 只有参与抽奖的人员才能被设为指定中奖（不参与抽奖的人员永远不会被抽中）
+    const allPersons = computed<IPersonConfig[]>(() => personStore.getJoinPersonList)
     const personKeyword = ref('')
     const PERSON_PAGE_SIZE = 30
     const filteredPersons = computed<IPersonConfig[]>(() => {

@@ -16,6 +16,7 @@ import { useElementPosition, useElementStyle } from '@/hooks/useElement'
 import i18n from '@/locales/i18n'
 import useStore from '@/store'
 import { useDesignatedWinner } from '@/store/designatedWinner'
+import { isJoiningPerson } from '@/store/personConfig'
 import { selectCard } from '@/utils'
 import { preloadAvatars } from '@/utils/avatarLoader'
 import { rgba } from '@/utils/color'
@@ -526,6 +527,10 @@ export function useViewModel() {
         for (const item of pendingForPrizeBefore) {
             const person = allPersonById.get(String(item.personId))
             if (!person) {
+                continue
+            }
+            // 不参与抽奖的人员永远不会被抽中：不补入候选池，交由 resolveForDraw 标记失效
+            if (!isJoiningPerson(person)) {
                 continue
             }
             if ((person.prizeId || []).map(String).includes(prizeKey)) {
