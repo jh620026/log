@@ -9,8 +9,9 @@
  * 本模块用「一次性预解码 + 去重引用 + 只在变化时写入」来解决：
  *   - 同一 URL 只解码一次，预热完成后各卡片直接命中内存；
  *   - 给 <img> 加 decoding="async"，避免长任务阻塞首屏；
- *   - 头像地址未变化时不重新赋值，杜绝闪烁与重复解码；
- *   - 头像未加载完成时先占位、load 之后淡入，避免照片突兀弹出。
+ *   - 头像地址未变化时不重新赋值，杜绝重复解码；
+ *   - 首屏首次加载时先占位、load 之后淡入，避免照片突兀弹出；
+ *   - 之后的换图（照片墙随机变换）直接切 src，不再回到占位态，保证瞬时切换不闪烁。
  */
 
 /** 头像解码完成队列上限，防止弱网下堆叠过多挂起任务 */
@@ -163,8 +164,9 @@ export function applyAvatarLoadingHint(img: HTMLImageElement | null | undefined)
 }
 
 /**
- * 绑定头像淡入：加载完成前挂上占位 class，load / error 后移除，配合 CSS transition 淡入。
+ * 绑定头像淡入：首屏首次加载时挂上占位 class，load / error 后移除，配合 CSS transition 淡入。
  * 同一元素只会绑定一次监听（useElementStyle 每 200ms 会反复操作同一批 <img>）。
+ * 后续换图（照片墙随机变换）不再重新进入占位态，见 assignAvatarSrc。
  */
 export function bindAvatarReveal(img: HTMLImageElement | null | undefined): void {
     if (!isImageElement(img) || revealAvatars.has(img)) {
@@ -184,8 +186,14 @@ export function bindAvatarReveal(img: HTMLImageElement | null | undefined): void
 
 /**
  * 只在头像地址真正发生变化时才写入 src。
- * 这是消除「每 200ms 图片闪烁、重复解码」的关键。
- * 地址变化后重新进入占位态，等 load 事件再淡入。
+ * 这是消除「每 200ms 图片重复解码」的关键。
+ *
+ * 关于占位淡入：只由 bindAvatarReveal 在首屏首次加载时负责（那时元素还没 reveal 过）。
+ * 这里换 src 不再重新挂 avatar-pending —— 照片墙每 200ms 会随机换图，
+ * 若每次都回到 opacity:0 + 200ms 淡入，整面墙会持续半透明闪烁，
+ * 「照片随机变换」看起来就像一直没加载出来。
+ * preloadHomeAvatars 已经预解码了全部人员头像，随机换图基本都命中内存缓存，
+ * 直接换 src 即可瞬时切换。
  * @returns 是否发生了写入
  */
 export function assignAvatarSrc(img: HTMLImageElement | null | undefined, avatar: string | undefined | null): boolean {
@@ -197,9 +205,6 @@ export function assignAvatarSrc(img: HTMLImageElement | null | undefined, avatar
         return false
     }
     img.setAttribute('src', next)
-    if (next && revealAvatars.has(img)) {
-        img.classList.add(AVATAR_PENDING_CLASS)
-    }
     return true
 }
 

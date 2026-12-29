@@ -150,11 +150,6 @@ export function useViewModel() {
                 avatar.style.height = '140px'
                 avatar.src = tableData.value[i].avatar
                 element.appendChild(avatar)
-                /*
-                 * 记下「这张卡自己的头像」：中奖态会把 <img> 换成中奖者本人的照片，
-                 * 按 ESC 回到照片墙 / 下一轮随机刷新时靠它把照片还原回来。
-                 */
-                element.dataset.ownAvatar = tableData.value[i].avatar || ''
             }
             else {
                 const avatarEmpty = document.createElement('div')

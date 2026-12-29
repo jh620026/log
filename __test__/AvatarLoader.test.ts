@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it } from 'vitest'
 import {
     applyAvatarLoadingHint,
     assignAvatarSrc,
@@ -7,7 +8,6 @@ import {
     preloadAvatars,
     resetAvatarCache,
 } from '@/utils/avatarLoader'
-import { beforeEach, describe, expect, it } from 'vitest'
 
 describe('avatarLoader', () => {
     beforeEach(() => {
@@ -114,19 +114,31 @@ describe('avatarLoader', () => {
         expect(img.classList.contains(AVATAR_PENDING_CLASS)).toBe(false)
     })
 
-    it('src 变化后重新进入占位态，等待新图加载完成', () => {
+    it('src 变化后瞬时切换，不重新进入占位态', () => {
         const img = document.createElement('img')
         bindAvatarReveal(img)
         img.dispatchEvent(new Event('load'))
 
         expect(assignAvatarSrc(img, 'https://example.com/a.png')).toBe(true)
+        expect(img.getAttribute('src')).toBe('https://example.com/a.png')
+        // 照片墙每 200ms 随机换图，若每次都回到 opacity:0 + 200ms 淡入会一直半透明闪烁
+        expect(img.classList.contains(AVATAR_PENDING_CLASS)).toBe(false)
+
+        // 地址没变时不重新写 src，也不会回到占位态
+        expect(assignAvatarSrc(img, 'https://example.com/a.png')).toBe(false)
+        expect(img.classList.contains(AVATAR_PENDING_CLASS)).toBe(false)
+    })
+
+    it('从未 reveal 过的元素换图后仍处于占位态，等首次 load 才淡入', () => {
+        const img = document.createElement('img')
+        bindAvatarReveal(img)
+        expect(img.classList.contains(AVATAR_PENDING_CLASS)).toBe(true)
+
+        // 首屏还没出图就换了地址：仍保持占位，不能提前露出半张图
+        expect(assignAvatarSrc(img, 'https://example.com/a.png')).toBe(true)
         expect(img.classList.contains(AVATAR_PENDING_CLASS)).toBe(true)
 
         img.dispatchEvent(new Event('load'))
-        expect(img.classList.contains(AVATAR_PENDING_CLASS)).toBe(false)
-
-        // 地址没变时不重新写 src，也不该重新回到占位态
-        expect(assignAvatarSrc(img, 'https://example.com/a.png')).toBe(false)
         expect(img.classList.contains(AVATAR_PENDING_CLASS)).toBe(false)
     })
 })

@@ -55,19 +55,6 @@ function setStyleIfChanged(el: HTMLElement, prop: 'width' | 'height' | 'border' 
     el.style[prop] = value
 }
 
-/**
- * 移除内联背景色并同步清掉缓存（缓存不清会误以为「已经写过」而跳过后续写入）。
- */
-function clearBackgroundColor(el: HTMLElement) {
-    const cache = lastWrittenStyles.get(el)
-    if (cache) {
-        delete cache.backgroundColor
-    }
-    if (el.style.backgroundColor) {
-        el.style.removeProperty('background-color')
-    }
-}
-
 function setTextIfChanged(el: Element | null | undefined, value: string) {
     if (el && el.textContent !== value) {
         el.textContent = value
@@ -132,17 +119,21 @@ export function useElementStyle(props: IUseElementStyle) {
         setStyleIfChanged(element, 'width', `${cardSize.width * scale}px`)
         setStyleIfChanged(element, 'height', `${cardSize.height * scale}px`)
         /*
-         * 背景色：照片墙下头像铺满整张卡片，背景色根本看不见，
-         * 所以非中奖态不再每 200ms 用 Math.random() 重算（随机值几乎必然变化，
-         * setStyleIfChanged 拦不住，等于每次刷新都触发一次样式重算）。
-         * 这里只清掉上一次（中奖态 / 图案态）残留的内联背景，让 CSS 占位底色生效。
-         * 中奖态保留背景色：中奖卡片底部 46px 显示名字，需要底色衬托。
+         * 背景色：与 3D 球分支保持完全一致的「卡片颜色 ↔ 设置颜色」随机关联。
+         *  - 图案卡：patternColor 随机 0.8~1.0（图案卡的亮底）
+         *  - 中奖态：cardColor 固定 0.8（中奖卡片底部 46px 显示名字，需要底色衬托）
+         *  - 其余：cardColor 随机 0.25~0.75（每次刷新都不同的随机明暗）
+         * 随机值每次必然不同，setStyleIfChanged 会照常写入 —— 这正是预期的「随机明暗」效果；
+         * 照片未加载完成时的占位期也依赖这层底色，不能省略。
          */
-        if (isWinner) {
+        if (patternList.includes(index + 1) && mod === 'default') {
+            setStyleIfChanged(element, 'backgroundColor', rgba(patternColor, Math.random() * 0.2 + 0.8))
+        }
+        else if (isWinner) {
             setStyleIfChanged(element, 'backgroundColor', rgba(cardColor, 0.8))
         }
         else {
-            clearBackgroundColor(element)
+            setStyleIfChanged(element, 'backgroundColor', rgba(cardColor, Math.random() * 0.5 + 0.25))
         }
         setStyleIfChanged(element, 'border', `1px solid ${rgba(cardColor, 0.25)}`)
         setStyleIfChanged(element, 'boxShadow', `0 0 12px ${rgba(cardColor, 0.5)}`)
@@ -180,26 +171,25 @@ export function useElementStyle(props: IUseElementStyle) {
             children[1].style.display = 'none'
         }
         /*
-         * 头像：照片墙常态下每张卡片固定展示自己那张照片，只有中奖态才换成中奖者本人照片。
-         * 这里用 element.dataset.ownAvatar（建卡时记下的「这张卡自己的头像」）来还原：
-         * 不能用 person.avatar —— randomBallData 传进来的是随机人员，会让整面墙每 200ms 乱闪。
-         * 中奖后按 ESC 回照片墙 / 下一次随机刷新时，中奖卡片就能恢复成自己那张。
-         * 淡入监听只绑定一次，src 未变化时不会重新赋值。
+         * 头像：跟随 person.avatar。
+         *  - randomBallData（每 200ms）传进来的是随机人员 → 照片随机变换（首页原有的随机效果）；
+         *  - initThreeJs 传的是 tableData[i] → 首屏展示卡片自己的照片；
+         *  - 中奖态 mod='lucky' 传的是中奖者 → 换成中奖者本人照片。
+         * person 为空（returnToPhotoWall / transform onComplete 传的是 {}）时保持当前照片不动：
+         * 既不清空也不重新进入占位态，避免回墙瞬间整面墙集体闪白一下。
+         * 淡入监听只绑定一次；换图不再重新进入占位态（见 assignAvatarSrc）。
          */
         const photoAvatarEl = children[3] as HTMLImageElement | undefined
         if (photoAvatarEl) {
             applyAvatarLoadingHint(photoAvatarEl)
             bindAvatarReveal(photoAvatarEl)
-            if (isWinner) {
-                if (person?.avatar) {
-                    assignAvatarSrc(photoAvatarEl, person.avatar)
-                }
+            const avatarSrc = person?.avatar
+            if (avatarSrc) {
+                assignAvatarSrc(photoAvatarEl, avatarSrc)
             }
-            else {
-                const ownAvatar = element.dataset.ownAvatar
-                if (ownAvatar) {
-                    assignAvatarSrc(photoAvatarEl, ownAvatar)
-                }
+            else if (!photoAvatarEl.getAttribute('src')) {
+                // 占位数据没有头像时首次写入空值，保证后续有真实数据时能正常覆盖
+                photoAvatarEl.setAttribute('src', '')
             }
         }
         return element

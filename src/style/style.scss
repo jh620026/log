@@ -134,7 +134,7 @@
  */
 .photo-wall-card {
     overflow: visible !important;
-    /* 头像加载完成前的占位底色（照片墙非中奖态不再每 200ms 写内联背景色） */
+    /* 头像加载完成前的占位底色（正常运行时会被 useElementStyle 写入的内联随机背景色覆盖） */
     background-color: rgba(255, 255, 255, 0.06);
 
     .card-id,

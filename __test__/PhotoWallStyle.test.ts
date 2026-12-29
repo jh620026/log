@@ -1,6 +1,6 @@
+import { describe, expect, it } from 'vitest'
 import { useElementStyle } from '@/hooks/useElement'
 import { AVATAR_PENDING_CLASS } from '@/utils/avatarLoader'
-import { describe, expect, it } from 'vitest'
 
 interface ICardFixture {
     element: HTMLElement
@@ -32,49 +32,80 @@ const baseProps = {
     textSize: 20,
 }
 
-const person = (overrides: Record<string, unknown> = {}) => ({
-    id: 1,
-    uid: '001',
-    name: '张三',
-    department: '研发',
-    identity: '工程师',
-    avatar: 'https://example.com/a.png',
-    ...overrides,
-}) as any
+function person(overrides: Record<string, unknown> = {}) {
+    return ({
+        id: 1,
+        uid: '001',
+        name: '张三',
+        department: '研发',
+        identity: '工程师',
+        avatar: 'https://example.com/a.png',
+        ...overrides,
+    }) as any
+}
 
 describe('useElementStyle 照片墙分支', () => {
-    it('非中奖态不再写入背景色，并清掉残留的内联背景', () => {
+    it('非中奖态写入 cardColor 的随机明暗背景色，并随每次刷新变化', () => {
         const { element } = createCard()
-        element.style.backgroundColor = 'rgb(1, 2, 3)'
 
-        useElementStyle({ ...baseProps, element, person: person(), index: 0, mod: 'default', photoWall: true })
+        // index=5 → index+1=6 不在 patternList([1]) 里，走 cardColor 随机明暗分支
+        useElementStyle({ ...baseProps, element, person: person(), index: 5, mod: 'default', photoWall: true })
 
-        expect(element.style.backgroundColor).toBe('')
         expect(element.className).toBe('element-card photo-wall-card')
+        // 浏览器会把 rgba 序列化成逗号后带空格的形式；alpha 在 0.25~0.75 之间随机
+        expect(element.style.backgroundColor).toMatch(/^rgba\(0, 255, 136, 0\.\d+\)$/)
         // 光环颜色仍按设置的颜色写入
         expect(element.style.getPropertyValue('--halo-core')).toBe('rgba(0,255,136,0.95)')
+
+        // randomBallData 每 200ms 再跑一次，随机明暗必须真的在变（卡片颜色与设置颜色保持关联）
+        const seen = new Set<string>()
+        for (let i = 0; i < 8; i++) {
+            useElementStyle({ ...baseProps, element, person: person(), index: 5, mod: 'default', photoWall: true })
+            seen.add(element.style.backgroundColor)
+        }
+        expect(seen.size).toBeGreaterThan(1)
     })
 
-    it('图案卡片在照片墙下同样不写背景色（背景被头像完全覆盖）', () => {
+    it('图案卡片在照片墙下写入 patternColor 的随机亮底背景', () => {
         const { element } = createCard()
 
+        // baseProps.patternList = [1]，index=0 → index+1=1 命中图案卡
         useElementStyle({ ...baseProps, element, person: person(), index: 0, mod: 'default', photoWall: true })
-        expect(element.style.backgroundColor).toBe('')
 
-        useElementStyle({ ...baseProps, element, person: person(), index: 0, mod: 'default', photoWall: true })
-        expect(element.style.backgroundColor).toBe('')
+        // patternColor(#ff0000) 随机 0.8~1.0；alpha 四舍五入到 1 时 jsdom 会序列化成 rgb()
+        expect(element.style.backgroundColor).toMatch(/^rgba?\(255, 0, 0(?:, (?:0\.\d+|1))?\)$/)
+        // 图案卡用的是 patternColor，不是 cardColor
+        expect(element.style.backgroundColor).not.toContain('136')
     })
 
-    it('随机刷新（换人）不会产生新的样式写入', () => {
-        const { element } = createCard()
+    it('随机刷新（换人）会把照片换成随机人员的头像，且不再重新淡出', () => {
+        const { element, avatar } = createCard()
 
-        useElementStyle({ ...baseProps, element, person: person(), index: 3, mod: 'default', photoWall: true })
-        const styleBefore = element.getAttribute('style')
+        useElementStyle({
+            ...baseProps,
+            element,
+            person: person({ avatar: 'https://example.com/a.png' }),
+            index: 3,
+            mod: 'default',
+            photoWall: true,
+        })
+        expect(avatar.getAttribute('src')).toBe('https://example.com/a.png')
+        // 首屏首次加载：进入占位态，等 load 之后淡入
+        expect(avatar.classList.contains(AVATAR_PENDING_CLASS)).toBe(true)
+        avatar.dispatchEvent(new Event('load'))
+        expect(avatar.classList.contains(AVATAR_PENDING_CLASS)).toBe(false)
 
-        // randomBallData 每 200ms 会用随机人员再跑一次，样式应保持不变
-        useElementStyle({ ...baseProps, element, person: person({ id: 9, uid: '009', name: '李四' }), index: 3, mod: 'default', photoWall: true })
-
-        expect(element.getAttribute('style')).toBe(styleBefore)
+        // randomBallData 每 200ms 会用随机人员再跑一次 → 照片随机变换（即时切换，不回到占位态）
+        useElementStyle({
+            ...baseProps,
+            element,
+            person: person({ id: 9, uid: '009', name: '李四', avatar: 'https://example.com/b.png' }),
+            index: 3,
+            mod: 'default',
+            photoWall: true,
+        })
+        expect(avatar.getAttribute('src')).toBe('https://example.com/b.png')
+        expect(avatar.classList.contains(AVATAR_PENDING_CLASS)).toBe(false)
     })
 
     it('光环呼吸错峰：按序号给出固定的负延迟', () => {
@@ -109,9 +140,8 @@ describe('useElementStyle 照片墙分支', () => {
         expect(element.children[1].textContent).toBe('中奖者')
     })
 
-    it('照片墙常态下展示卡片自己的照片（randomBallData 传随机人也不换图）', () => {
+    it('随机人 → 换随机人照片；person 为空（ESC 回墙 / transform onComplete）→ 照片保持不变', () => {
         const { element, avatar } = createCard()
-        element.dataset.ownAvatar = 'https://example.com/self.png'
         avatar.setAttribute('src', 'https://example.com/self.png')
 
         useElementStyle({
@@ -123,14 +153,21 @@ describe('useElementStyle 照片墙分支', () => {
             photoWall: true,
         })
 
-        expect(avatar.getAttribute('src')).toBe('https://example.com/self.png')
-        expect(avatar.classList.contains(AVATAR_PENDING_CLASS)).toBe(true)
+        // 照片随机变换：跟随 randomBallData 传入的随机人员
+        expect(avatar.getAttribute('src')).toBe('https://example.com/random.png')
         expect(avatar.loading).toBe('eager')
+        expect(avatar.decoding).toBe('async')
+
+        // returnToPhotoWall / transform onComplete 传的是空对象：不能清空、不能重新进占位态
+        avatar.dispatchEvent(new Event('load'))
+        expect(avatar.classList.contains(AVATAR_PENDING_CLASS)).toBe(false)
+        useElementStyle({ ...baseProps, element, person: {} as any, index: 0, mod: 'default', photoWall: true })
+        expect(avatar.getAttribute('src')).toBe('https://example.com/random.png')
+        expect(avatar.classList.contains(AVATAR_PENDING_CLASS)).toBe(false)
     })
 
-    it('中奖换图后，回到照片墙 / 随机刷新时还原该卡自己的照片', () => {
+    it('中奖换图后回照片墙：空 person 保持中奖者照片，随机刷新再换成随机照片', () => {
         const { element, avatar } = createCard()
-        element.dataset.ownAvatar = 'https://example.com/self.png'
         avatar.setAttribute('src', 'https://example.com/self.png')
 
         // 中奖：换成中奖者本人照片
@@ -144,11 +181,11 @@ describe('useElementStyle 照片墙分支', () => {
         })
         expect(avatar.getAttribute('src')).toBe('https://example.com/winner.png')
 
-        // 按 ESC 回照片墙（returnToPhotoWall 传的是空对象）
+        // 按 ESC 回照片墙（returnToPhotoWall 传的是空对象）→ 照片保持不动，不闪不白
         useElementStyle({ ...baseProps, element, person: {} as any, index: 0, mod: 'default', photoWall: true })
-        expect(avatar.getAttribute('src')).toBe('https://example.com/self.png')
+        expect(avatar.getAttribute('src')).toBe('https://example.com/winner.png')
 
-        // 随机刷新时传的是随机人员，不能把照片换成随机人的
+        // 下一次随机刷新传入随机人员 → 照片随机变换
         useElementStyle({
             ...baseProps,
             element,
@@ -157,7 +194,7 @@ describe('useElementStyle 照片墙分支', () => {
             mod: 'default',
             photoWall: true,
         })
-        expect(avatar.getAttribute('src')).toBe('https://example.com/self.png')
+        expect(avatar.getAttribute('src')).toBe('https://example.com/random.png')
     })
 
     it('连续两次传入相同 boxShadow 原始串只写一次（浏览器序列化形式不同也不重写）', () => {
