@@ -55,6 +55,39 @@ function setStyleIfChanged(el: HTMLElement, prop: 'width' | 'height' | 'border' 
     el.style[prop] = value
 }
 
+/**
+ * 只在值变化时才写入 CSS 自定义属性，避免每 200ms 的随机刷新触发无意义的样式重算。
+ * 与 setStyleIfChanged 同理：读回 getPropertyValue 在真实浏览器里拿到的是序列化后的
+ * token 流（rgba(0,255,136,0.8) → rgba(0, 255, 136, 0.8)），永远和原始串不相等，
+ * 所以这里同样以「上次写入的原始串」为准，首次写入再用归一化比较兜底。
+ */
+function setCssVarIfChanged(el: HTMLElement, name: string, value: string) {
+    const cache = getStyleCache(el)
+    const last = cache[name]
+    if (last === value) {
+        return
+    }
+    if (last === undefined) {
+        // 首次写入：元素上可能已有外部写入的内联值，归一化后再比较兜底
+        const current = el.style.getPropertyValue(name)
+        if (current !== '' && normalizeStyleValue(current) === normalizeStyleValue(value)) {
+            cache[name] = value
+            return
+        }
+    }
+    cache[name] = value
+    el.style.setProperty(name, value)
+}
+
+/**
+ * 透明度保留 3 位小数。
+ * 0.8 * 0.45 这类乘法会带出浮点误差（0.9100000000000001），直接写进 rgba() 既不美观
+ * 也会让「值没变就跳过」的比较失效，统一在这里收口。
+ */
+function roundAlpha(value: number) {
+    return Math.round(value * 1000) / 1000
+}
+
 function setTextIfChanged(el: Element | null | undefined, value: string) {
     if (el && el.textContent !== value) {
         el.textContent = value
@@ -93,19 +126,43 @@ export function useElementStyle(props: IUseElementStyle) {
         if (element.className !== nextClass) {
             element.className = nextClass
         }
-        // 光环颜色用 CSS 变量承载，只在颜色变化时写入
-        const haloCore = rgba(cardColor, 0.95)
-        const haloMid = rgba(cardColor, 0.55)
-        const haloSoft = rgba(cardColor, 0.25)
-        if (element.style.getPropertyValue('--halo-core') !== haloCore) {
-            element.style.setProperty('--halo-core', haloCore)
+        /*
+         * 底色与光环同源取色：先按卡片类型定下本次的 baseColor + bgAlpha，
+         * 再由同一组值同时推导 backgroundColor 与 --halo-* 三个变量。
+         *  - 图案卡：patternColor 随机 0.8~1.0（图案卡的亮底）
+         *  - 中奖态：cardColor 固定 0.8（lucky 模式下调用方传的是 luckyColor）
+         *  - 其余：cardColor 随机 0.25~0.75（每次刷新都不同的随机明暗）
+         * 随机值每次必然不同，setStyleIfChanged 会照常写入 —— 这正是预期的「随机明暗」效果；
+         * 照片未加载完成时的占位期也依赖这层底色，不能省略。
+         * 同一次计算里只取一个随机数：底色 alpha 与光环明暗都由它推导，
+         * 于是图案卡亮底 → 光环更亮，普通卡暗底 → 光环相应变暗，且随 200ms 刷新一起呼吸。
+         */
+        const isPattern = patternList.includes(index + 1) && mod === 'default'
+        let baseColor = cardColor
+        let bgAlpha = 0.8
+        if (isPattern) {
+            baseColor = patternColor
+            bgAlpha = Math.random() * 0.2 + 0.8
         }
-        if (element.style.getPropertyValue('--halo-mid') !== haloMid) {
-            element.style.setProperty('--halo-mid', haloMid)
+        else if (isWinner) {
+            baseColor = cardColor
+            bgAlpha = 0.8
         }
-        if (element.style.getPropertyValue('--halo-soft') !== haloSoft) {
-            element.style.setProperty('--halo-soft', haloSoft)
+        else {
+            baseColor = cardColor
+            bgAlpha = Math.random() * 0.5 + 0.25
         }
+        setStyleIfChanged(element, 'backgroundColor', rgba(baseColor, bgAlpha))
+        /*
+         * 光环明暗 = 0.55 + 底色 alpha * 0.45，范围 [0.55, 1]：
+         *  - 中奖卡（bgAlpha=0.8）→ 0.91 / 0.528 / 0.237，与原先固定的 0.95/0.55/0.25 基本一致；
+         *  - 普通卡（bgAlpha 0.25~0.75）→ 光环在 0.66~0.89 之间随底色同步明暗。
+         * core / mid / soft 维持 1 : 0.58 : 0.26 的原有视觉比例。
+         */
+        const strength = 0.55 + bgAlpha * 0.45
+        setCssVarIfChanged(element, '--halo-core', rgba(baseColor, roundAlpha(strength)))
+        setCssVarIfChanged(element, '--halo-mid', rgba(baseColor, roundAlpha(strength * 0.58)))
+        setCssVarIfChanged(element, '--halo-soft', rgba(baseColor, roundAlpha(strength * 0.26)))
         const nextDataset = isWinner ? 'winner' : '1'
         if (element.dataset.photoWall !== nextDataset) {
             element.dataset.photoWall = nextDataset
@@ -113,30 +170,12 @@ export function useElementStyle(props: IUseElementStyle) {
         // 呼吸光环错峰：按卡片序号给一个固定的负延迟，119 张卡片不再整齐划一地闪
         const delayOffset = (index % 12) * 0.25
         const haloDelay = delayOffset === 0 ? '0s' : `-${delayOffset}s`
-        if (element.style.getPropertyValue('--halo-delay') !== haloDelay) {
-            element.style.setProperty('--halo-delay', haloDelay)
-        }
+        setCssVarIfChanged(element, '--halo-delay', haloDelay)
         setStyleIfChanged(element, 'width', `${cardSize.width * scale}px`)
         setStyleIfChanged(element, 'height', `${cardSize.height * scale}px`)
-        /*
-         * 背景色：与 3D 球分支保持完全一致的「卡片颜色 ↔ 设置颜色」随机关联。
-         *  - 图案卡：patternColor 随机 0.8~1.0（图案卡的亮底）
-         *  - 中奖态：cardColor 固定 0.8（中奖卡片底部 46px 显示名字，需要底色衬托）
-         *  - 其余：cardColor 随机 0.25~0.75（每次刷新都不同的随机明暗）
-         * 随机值每次必然不同，setStyleIfChanged 会照常写入 —— 这正是预期的「随机明暗」效果；
-         * 照片未加载完成时的占位期也依赖这层底色，不能省略。
-         */
-        if (patternList.includes(index + 1) && mod === 'default') {
-            setStyleIfChanged(element, 'backgroundColor', rgba(patternColor, Math.random() * 0.2 + 0.8))
-        }
-        else if (isWinner) {
-            setStyleIfChanged(element, 'backgroundColor', rgba(cardColor, 0.8))
-        }
-        else {
-            setStyleIfChanged(element, 'backgroundColor', rgba(cardColor, Math.random() * 0.5 + 0.25))
-        }
-        setStyleIfChanged(element, 'border', `1px solid ${rgba(cardColor, 0.25)}`)
-        setStyleIfChanged(element, 'boxShadow', `0 0 12px ${rgba(cardColor, 0.5)}`)
+        // 整卡描边/外发光跟随 baseColor，保证图案卡卡片本体与光环是同一套颜色
+        setStyleIfChanged(element, 'border', `1px solid ${rgba(baseColor, 0.25)}`)
+        setStyleIfChanged(element, 'boxShadow', `0 0 12px ${rgba(baseColor, 0.5)}`)
         // 照片墙隐藏姓名/编号/部门；中奖公布在照片下方显示中奖者名字
         if (children[0] && children[0].style.display !== 'none') {
             children[0].style.display = 'none'
